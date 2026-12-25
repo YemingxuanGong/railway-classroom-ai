@@ -1,20 +1,34 @@
 """铁路小课堂后端入口。
 
-当前提供网页、健康检查和第二阶段 BM25 资料检索，不调用模型生成回答。
+当前提供网页、BM25 资料检索和经过引用校验的 OpenAI 兼容问答。
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
+from typing import Mapping
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 
-from app.corpus import load_corpus
-from app.retrieval import RetrievalEngine
+from app.config import load_settings
+from app.corpus import Source, load_corpus
+from app.documents import (
+    DocumentTooLarge,
+    UnsupportedDocumentType,
+    parse_user_document,
+    user_inputs_to_passages,
+)
+from app.llm import ModelNotConfigured, ModelRequestError, create_model
+from app.qa import QAService
+from app.retrieval import RetrievalEngine, SearchResult
 from app.schemas import (
+    QAEvidenceResult,
+    QAResponse,
+    ParsedDocument,
+    ParseDocumentRequest,
     PassageResult,
     RetrieveRequest,
     RetrieveResponse,
@@ -55,9 +69,59 @@ def load_demo_document(path: Path = DEMO_DOCUMENT_PATH) -> DemoDocument:
 
 app = FastAPI(
     title="铁路小课堂 API",
-    description="铁路科普 AI 问答项目。当前提供 BM25 资料检索，不提供模型问答。",
-    version="0.2.0-stage2",
+    description="铁路科普 AI 问答项目，提供 BM25 资料检索和有证据引用的兼容模型问答。",
+    version="0.3.0-stage3",
 )
+
+
+@lru_cache(maxsize=1)
+def get_qa_service() -> QAService:
+    """按当前环境配置创建问答服务；缺少密钥时保留纯检索能力。"""
+
+    return QAService(create_model(load_settings()))
+
+
+def build_passage_result(
+    result: SearchResult,
+    sources: Mapping[str, Source],
+) -> PassageResult:
+    """把内部检索结果转换为公开接口结构。"""
+
+    passage = result.passage
+    return PassageResult(
+        id=passage.id,
+        document_id=passage.document_id,
+        document_title=passage.document_title,
+        title=passage.title,
+        category=passage.category,
+        text=passage.text,
+        score=round(result.score, 4),
+        matched_terms=list(result.matched_terms),
+        sources=[
+            SourceReference(
+                id=sources[source_id].id,
+                title=sources[source_id].title,
+                publisher=sources[source_id].publisher,
+                url=sources[source_id].url,
+            )
+            for source_id in passage.source_ids
+        ],
+    )
+
+
+def retrieval_context(
+    request: RetrieveRequest,
+) -> tuple[RetrievalEngine, Mapping[str, Source]]:
+    """无上传片段时复用内置索引；有上传片段时为本次请求临时建立索引。"""
+
+    if not request.user_passages:
+        return RETRIEVAL_ENGINE, CORPUS.sources
+
+    user_passages, user_sources = user_inputs_to_passages(request.user_passages)
+    combined_sources = dict(CORPUS.sources)
+    combined_sources.update(user_sources)
+    engine = RetrievalEngine((*CORPUS.passages, *user_passages))
+    return engine, combined_sources
 
 
 @app.get("/api/health", tags=["系统"], summary="检查服务和示例资料")
@@ -86,7 +150,8 @@ def health_check() -> dict[str, object]:
 def retrieve(request: RetrieveRequest) -> RetrieveResponse:
     """用 BM25 查找原文片段，并应用分数与关键词覆盖门槛。"""
 
-    outcome = RETRIEVAL_ENGINE.search(request.question, top_k=request.top_k)
+    engine, sources = retrieval_context(request)
+    outcome = engine.search(request.question, top_k=request.top_k)
     if not outcome.has_evidence:
         return RetrieveResponse(
             question=request.question,
@@ -95,36 +160,71 @@ def retrieve(request: RetrieveRequest) -> RetrieveResponse:
             results=[],
         )
 
-    results = []
-    for result in outcome.results:
-        passage = result.passage
-        results.append(
-            PassageResult(
-                id=passage.id,
-                document_id=passage.document_id,
-                document_title=passage.document_title,
-                title=passage.title,
-                category=passage.category,
-                text=passage.text,
-                score=round(result.score, 4),
-                matched_terms=list(result.matched_terms),
-                sources=[
-                    SourceReference(
-                        id=CORPUS.sources[source_id].id,
-                        title=CORPUS.sources[source_id].title,
-                        publisher=CORPUS.sources[source_id].publisher,
-                        url=CORPUS.sources[source_id].url,
-                    )
-                    for source_id in passage.source_ids
-                ],
-            )
-        )
+    results = [build_passage_result(result, sources) for result in outcome.results]
 
     return RetrieveResponse(
         question=request.question,
         status="matched",
         message="已找到可用于后续回答的原始资料片段；当前阶段不会生成 AI 回答。",
         results=results,
+    )
+
+
+@app.post(
+    "/api/documents/parse",
+    response_model=ParsedDocument,
+    tags=["个人资料"],
+    summary="解析 TXT 或 Markdown，结果由浏览器自行保存",
+)
+def parse_document(request: ParseDocumentRequest) -> ParsedDocument:
+    """只在本次请求中处理文本，不把用户资料写入服务器文件或数据库。"""
+
+    try:
+        return parse_user_document(request)
+    except UnsupportedDocumentType as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except DocumentTooLarge as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+
+
+@app.post(
+    "/api/qa",
+    response_model=QAResponse,
+    tags=["有据问答"],
+    summary="依据检索片段生成回答并校验引用",
+)
+def answer_question(
+    request: RetrieveRequest,
+    qa_service: QAService = Depends(get_qa_service),
+) -> QAResponse:
+    """先检索证据；证据不足时不调用模型，回答必须通过 E 编号检查。"""
+
+    engine, sources = retrieval_context(request)
+    outcome = engine.search(request.question, top_k=request.top_k)
+    try:
+        qa_result = qa_service.answer(request.question, outcome.results)
+    except ModelNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ModelRequestError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="模型服务暂时不可用，请稍后重试；原文资料检索仍可使用。",
+        ) from exc
+
+    evidence = [
+        QAEvidenceResult(
+            **build_passage_result(result, sources).model_dump(),
+            evidence_id=f"E{index}",
+        )
+        for index, result in enumerate(outcome.results, start=1)
+    ]
+    return QAResponse(
+        question=request.question,
+        status=qa_result.status,
+        answer=qa_result.answer,
+        citation_ids=list(qa_result.citation_ids),
+        message=qa_result.message,
+        evidence=evidence,
     )
 
 
@@ -135,5 +235,22 @@ def home_page() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "index.html")
 
 
-# API 与文档路由先注册，再将静态资源挂到独立路径，避免首页吞掉接口请求。
-app.mount("/static", StaticFiles(directory=PUBLIC_DIR), name="static")
+@app.get("/styles.css", include_in_schema=False)
+def stylesheet() -> FileResponse:
+    """本地开发直接提供样式；Vercel 会从 public/ 目录通过 CDN 提供同一路径。"""
+
+    return FileResponse(PUBLIC_DIR / "styles.css", media_type="text/css")
+
+
+@app.get("/app.js", include_in_schema=False)
+def application_script() -> FileResponse:
+    """提供页面交互脚本。"""
+
+    return FileResponse(PUBLIC_DIR / "app.js", media_type="text/javascript")
+
+
+@app.get("/storage.js", include_in_schema=False)
+def storage_script() -> FileResponse:
+    """提供浏览器 IndexedDB 资料保存脚本。"""
+
+    return FileResponse(PUBLIC_DIR / "storage.js", media_type="text/javascript")

@@ -7,9 +7,10 @@
       name="description"
       content="铁路小课堂是一个面向学生的铁路科普问答开源项目。"
     />
-    <title>铁路小课堂 · 第二阶段资料检索</title>
-    <link rel="stylesheet" href="/static/styles.css" />
-    <script src="/static/app.js" defer></script>
+    <title>铁路小课堂 · 有据问答</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/storage.js" defer></script>
+    <script src="/app.js" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -20,7 +21,7 @@
           <small>RAILWAY CLASSROOM</small>
         </span>
       </a>
-      <span class="stage-label">第二阶段 · BM25 资料检索</span>
+      <span class="stage-label">第三阶段 · 有据问答</span>
     </header>
 
     <main>
@@ -29,8 +30,8 @@
           <p class="eyebrow">面向学生的铁路科普开源项目</p>
           <h1>从可靠资料出发，<br />认识铁路的世界。</h1>
           <p class="lead">
-            输入一个铁路问题，系统会用 BM25 在已整理的知识库中查找原文片段。
-            当前只展示检索依据，不会调用模型生成回答，也不会编造资料以外的内容。
+            先用 BM25 找到可靠资料，再让兼容模型依据这些片段回答。
+            回答必须通过证据编号检查，资料不足时会明确拒答，并始终展示原文来源。
           </p>
           <div class="hero-actions">
             <a class="button primary" href="#retrieval">开始检索资料</a>
@@ -53,7 +54,7 @@
             </div>
             <div>
               <dt>示例资料</dt>
-              <dd id="document-title">等待读取</dd>
+              <dd id="demo-document-title">等待读取</dd>
             </div>
             <div>
               <dt>资料检索</dt>
@@ -61,7 +62,7 @@
             </div>
           </dl>
           <p class="status-note">
-            当前阶段不调用模型，也不需要填写 API 密钥即可完成检索。
+            原文检索无需密钥；AI 问答需要后端配置模型，密钥不会发送到浏览器。
           </p>
         </aside>
       </section>
@@ -109,37 +110,82 @@
             </div>
             <em>已完成</em>
           </li>
-          <li class="current">
+          <li class="done">
             <span>02</span>
             <div>
               <strong>资料检索</strong>
               <p>用 BM25 找到与问题最相关的原文片段。</p>
             </div>
-            <em>当前阶段</em>
+            <em>已完成</em>
           </li>
-          <li>
+          <li class="current">
             <span>03</span>
             <div>
               <strong>有据回答</strong>
               <p>依据检索片段生成回答，并核对引用编号。</p>
             </div>
-            <em>计划中</em>
+            <em>当前阶段</em>
           </li>
         </ol>
       </section>
 
+      <section id="local-documents" class="document-panel" aria-labelledby="documents-heading">
+        <div class="document-intro">
+          <p class="card-kicker">第四阶段 · 本地资料</p>
+          <h2 id="documents-heading">带上自己的铁路笔记</h2>
+          <p>
+            可以上传自己整理的 TXT 或 Markdown。文件只在浏览器中保存，
+            提问时才随本次请求发送给后端；服务器不会把资料写入磁盘。
+          </p>
+          <ul class="document-rules">
+            <li>最多 3 份、合计不超过 500 KB</li>
+            <li>单份不超过 300 KB，只支持 TXT 和 .md</li>
+            <li>用户资料会明确标注“来源未核实”</li>
+          </ul>
+        </div>
+
+        <div class="document-workbench">
+          <form id="upload-form" class="upload-form">
+            <label for="file-input">选择本地文件</label>
+            <input id="file-input" type="file" accept=".txt,.md,text/plain,text/markdown" required />
+            <div class="upload-fields">
+              <div>
+                <label for="document-title">资料标题</label>
+                <input id="document-title" type="text" maxlength="120" required />
+              </div>
+              <div>
+                <label for="source-label">作者或出处（选填）</label>
+                <input
+                  id="source-label"
+                  type="text"
+                  maxlength="200"
+                  placeholder="例如：课程笔记、公开科普文章"
+                />
+              </div>
+            </div>
+            <button id="upload-button" type="submit">解析并保存在浏览器</button>
+          </form>
+          <p id="upload-feedback" class="upload-feedback" aria-live="polite">
+            资料保存成功后，会随问题一起参与资料检索，不需要刷新页面。
+          </p>
+          <div id="uploaded-documents" class="uploaded-documents" aria-live="polite">
+            <p class="empty-document">正在读取浏览器中的个人资料…</p>
+          </div>
+        </div>
+      </section>
+
       <section id="retrieval" class="retrieval-panel" aria-labelledby="retrieval-heading">
         <div class="retrieval-intro">
-          <p class="card-kicker">第二阶段 · 检索工作台</p>
-          <h2 id="retrieval-heading">先找原文，再谈回答</h2>
+          <p class="card-kicker">证据检索与有据问答</p>
+          <h2 id="retrieval-heading">先找原文，再生成回答</h2>
           <p>
-            这里返回的是知识库中的原始段落和来源信息。没有达到证据门槛时，
-            页面会明确显示“资料不足”，不会请求任何大模型。
+            “检索资料”只返回原文；“AI 有据回答”先检查证据门槛，再让模型在限制下
+            概括。证据不足时不会请求模型。
           </p>
           <ul class="retrieval-rules">
             <li>中文分词后计算 BM25 相关度</li>
             <li>同时检查分数和关键词覆盖率</li>
-            <li>每条结果都显示对应的公开来源</li>
+            <li>模型回答必须通过证据编号检查</li>
           </ul>
         </div>
 
@@ -157,7 +203,10 @@
                 autocomplete="off"
                 required
               />
-              <button id="retrieve-button" type="submit">检索资料</button>
+              <div class="question-actions">
+                <button id="retrieve-button" type="submit">检索资料</button>
+                <button id="qa-button" type="button">AI 有据回答</button>
+              </div>
             </div>
             <div class="sample-questions" aria-label="示例问题">
               <span>试试这些：</span>
@@ -178,8 +227,12 @@
             </div>
           </form>
 
+          <section id="answer-panel" class="answer-panel" aria-live="polite" hidden>
+            <p class="answer-label">AI 有据回答</p>
+            <div id="answer-content" class="answer-content"></div>
+          </section>
           <p id="retrieval-feedback" class="retrieval-feedback" aria-live="polite">
-            输入问题后，这里会显示检索状态和原文证据。
+            选择“检索资料”查看原文，或选择“AI 有据回答”生成带引用的答案。
           </p>
           <div id="results-list" class="results-list" aria-live="polite"></div>
         </div>

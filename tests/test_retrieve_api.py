@@ -45,8 +45,8 @@ def test_retrieve_api_rejects_blank_question_and_excessive_top_k() -> None:
     assert top_k_response.status_code == 422
 
 
-def test_model_question_answering_endpoint_is_not_part_of_stage_two() -> None:
+def test_openapi_exposes_retrieval_and_guarded_qa_endpoints() -> None:
     paths = TestClient(app).get("/openapi.json").json()["paths"]
 
     assert "/api/retrieve" in paths
-    assert "/api/qa" not in paths
+    assert "/api/qa" in paths
