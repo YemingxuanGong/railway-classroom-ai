@@ -143,13 +143,22 @@ curl http://127.0.0.1:8000/api/qa \
 
 正文由项目自行概括，用于核对公开事实；没有复制完整文章。安全知识只用于一般科普，实际出行应以车站公告、现场标识和工作人员引导为准。
 
-## 部署到 Vercel
+## 部署到 Render
 
-1. 把仓库推送到 GitHub。
-2. 在 Vercel 导入仓库，项目根目录保持仓库根目录。
-3. 在 Vercel 项目的 Environment Variables 中配置 `LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL`，可选 `LLM_TIMEOUT_SECONDS`。
-4. 使用 Vercel 默认的 FastAPI 检测和 Python 运行时完成部署。
-5. 在部署域名检查首页、`/docs`、`/api/retrieve` 和 `/api/qa`。
+仓库根目录的 `render.yaml` 已提供 Python 3.12 和 FastAPI 启动配置：
+
+1. 使用 GitHub 登录 Render。
+2. 打开 Blueprint 部署入口，选择 `YemingxuanGong/railway-classroom-ai`。
+3. 确认创建免费 Web Service。
+4. 部署完成后访问 Render 提供的 `onrender.com` 地址。
+
+免费实例长时间无人访问后会休眠，下一次请求可能需要等待重新启动。个人资料保存在浏览器 IndexedDB，因此不依赖服务器磁盘或持久卷。
+
+需要开放 AI 问答时，在 Render 项目的 Environment Variables 中添加 `LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL`，可选 `LLM_TIMEOUT_SECONDS`。没有模型变量时，检索和个人资料功能仍可使用。
+
+## Vercel 配置说明
+
+项目同样兼容 Vercel 的 FastAPI 运行时。导入 GitHub 仓库后，在项目的 Environment Variables 中配置模型变量即可；使用 Vercel 时不需要 `render.yaml`。
 
 `public/` 中的 HTML、CSS 和 JavaScript 由 Vercel 静态提供；API 由 FastAPI 函数处理。Vercel 函数文件系统不是持久数据库，所以个人资料设计为浏览器 IndexedDB，不依赖函数实例的 `/tmp`。
 
