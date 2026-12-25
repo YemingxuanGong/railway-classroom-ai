@@ -1,5 +1,7 @@
 # 铁路小课堂（railway-classroom-ai）
 
+[![自动测试](https://github.com/YemingxuanGong/railway-classroom-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/YemingxuanGong/railway-classroom-ai/actions/workflows/tests.yml)
+
 铁路小课堂是一个面向学生的开源铁路科普问答项目，覆盖机车、车站、铁路历史和安全知识。项目采用检索增强生成（RAG）：先在可靠资料中查找证据，再让兼容 OpenAI 接口的模型概括答案，并让用户查看原文和来源。
 
 当前已完成本项目的第 1～4 阶段：项目骨架、BM25 检索、有据问答、浏览器本地资料上传。
