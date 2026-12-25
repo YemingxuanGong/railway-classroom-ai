@@ -1,0 +1,19 @@
+# 本地密钥与不同运行环境的私有配置
+.env
+.env.*
+!.env.example
+
+# Python 缓存和虚拟环境
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# 编辑器和部署工具生成的文件
+.idea/
+.vscode/
+.vercel/
+*.log

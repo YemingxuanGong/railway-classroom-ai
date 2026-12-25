@@ -1,0 +1,23 @@
+{
+  "description": "第一阶段示例资料的来源清单。正文为项目自行概括，只保留公开链接用于事实核对。",
+  "sources": [
+    {
+      "id": "S1",
+      "title": "与0.2毫米较真",
+      "publisher": "中国国家铁路集团有限公司网站（转载工人日报）",
+      "url": "http://wap.china-railway.com.cn/xwzx/mtjj/workercn/202609/t20260901_159411.html",
+      "published_at": "2026-09-01",
+      "accessed_at": "2026-12-26",
+      "usage_note": "仅用于核对标准轨距和轨道维护的基本事实，未收录原文；原文权利归原作者及原刊所有。"
+    },
+    {
+      "id": "S2",
+      "title": "铁路安全小常识",
+      "publisher": "肇庆市应急管理局",
+      "url": "https://www.zhaoqing.gov.cn/zqyjgl/gkmlpt/content/3/3118/post_3118974.html",
+      "published_at": "2025-05-24",
+      "accessed_at": "2026-12-26",
+      "usage_note": "仅用于核对站台安全常识，项目正文为自行概括；具体现场要求以车站公告和工作人员引导为准。"
+    }
+  ]
+}
