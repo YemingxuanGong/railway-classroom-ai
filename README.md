@@ -156,7 +156,7 @@ curl http://127.0.0.1:8000/api/qa \
 ## 测试
 
 ```bash
-pytest tests/ -v
+python -m pytest tests/ -v
 ```
 
 测试不需要真实模型密钥，也不会访问外部模型。模拟模型覆盖：

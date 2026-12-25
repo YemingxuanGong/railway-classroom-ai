@@ -40,4 +40,4 @@ jobs:
           node --check public/storage.js
 
       - name: 运行测试
-        run: pytest tests -q
+        run: python -m pytest tests -q
