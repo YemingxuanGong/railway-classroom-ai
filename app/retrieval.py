@@ -1,0 +1,184 @@
+"""基于中文分词和 BM25 的本地资料检索。
+
+本模块只返回相关资料片段，不生成自然语言回答，也不调用任何模型。
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass
+
+import jieba
+from rank_bm25 import BM25Okapi
+
+from app.corpus import Passage
+
+
+# jieba 第一次初始化时会向终端输出字典加载日志，这里只保留错误信息。
+jieba.setLogLevel(logging.ERROR)
+
+TEXT_SEGMENT_PATTERN = re.compile(r"[\u4e00-\u9fffA-Za-z0-9]+")
+
+# 停用词只去掉虚词和常见提问词，保留能够表达铁路主题的名词与动词。
+STOP_WORDS = frozenset(
+    {
+        "什么",
+        "怎么",
+        "怎样",
+        "如何",
+        "为什么",
+        "哪些",
+        "哪个",
+        "哪里",
+        "哪儿",
+        "多少",
+        "是否",
+        "可以",
+        "能否",
+        "请",
+        "告诉",
+        "一下",
+        "我",
+        "你",
+        "他",
+        "她",
+        "它",
+        "我们",
+        "这",
+        "那",
+        "有",
+        "的",
+        "了",
+        "吗",
+        "呢",
+        "啊",
+        "在",
+        "是",
+        "和",
+        "与",
+        "及",
+        "或",
+        "要",
+        "会",
+        "能",
+        "就",
+        "都",
+        "也",
+        "还",
+        "把",
+        "被",
+        "对",
+        "关于",
+        "时候",
+        "何时",
+        "包括",
+        "包含",
+        "以及",
+        "或者",
+        "停下",
+        "下来",
+        "停下来",
+    }
+)
+
+
+def tokenize(text: str) -> list[str]:
+    """把中英文文本切成适合 BM25 的检索词。
+
+    搜索模式会同时保留完整词和较短子词，例如“标准轨距”会同时提供
+    “标准”“轨距”和“标准轨距”，从而改善中文问法变化时的召回。
+    """
+
+    tokens: list[str] = []
+    for segment in TEXT_SEGMENT_PATTERN.findall(text.lower()):
+        for token in jieba.lcut_for_search(segment):
+            cleaned = token.strip()
+            if not cleaned or cleaned in STOP_WORDS:
+                continue
+            if len(cleaned) == 1 and not cleaned.isdigit():
+                continue
+            tokens.append(cleaned)
+    return tokens
+
+
+@dataclass(frozen=True, slots=True)
+class SearchResult:
+    """一个达到证据门槛的检索结果。"""
+
+    passage: Passage
+    score: float
+    matched_terms: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class RetrievalOutcome:
+    """一次检索的完整结果；没有达标片段时 results 为空。"""
+
+    question: str
+    results: tuple[SearchResult, ...]
+
+    @property
+    def has_evidence(self) -> bool:
+        return bool(self.results)
+
+
+class RetrievalEngine:
+    """在内存中建立小型 BM25 索引并执行证据门槛过滤。"""
+
+    def __init__(
+        self,
+        passages: tuple[Passage, ...] | list[Passage],
+        *,
+        min_score: float = 0.25,
+        min_coverage: float = 0.5,
+    ) -> None:
+        if not passages:
+            raise ValueError("BM25 索引至少需要一段资料")
+
+        self.passages = tuple(passages)
+        self.min_score = min_score
+        self.min_coverage = min_coverage
+        self._document_tokens = tuple(
+            tokenize(f"{passage.title} {passage.category} {passage.text}")
+            for passage in self.passages
+        )
+        self._document_term_sets = tuple(
+            frozenset(tokens) for tokens in self._document_tokens
+        )
+        self._bm25 = BM25Okapi(list(self._document_tokens))
+
+    def search(self, question: str, *, top_k: int = 3) -> RetrievalOutcome:
+        """返回分数和关键词覆盖同时达到门槛的片段。"""
+
+        if top_k < 1:
+            raise ValueError("top_k 必须大于 0")
+
+        query_tokens = tokenize(question)
+        unique_query_tokens = tuple(dict.fromkeys(query_tokens))
+        if not unique_query_tokens:
+            return RetrievalOutcome(question=question, results=())
+
+        scores = self._bm25.get_scores(query_tokens)
+        candidates: list[SearchResult] = []
+        for index, passage in enumerate(self.passages):
+            score = max(0.0, float(scores[index]))
+            matched_terms = tuple(
+                term
+                for term in unique_query_tokens
+                if term in self._document_term_sets[index]
+            )
+            coverage = len(matched_terms) / len(unique_query_tokens)
+
+            if score < self.min_score or coverage < self.min_coverage:
+                continue
+            candidates.append(
+                SearchResult(
+                    passage=passage,
+                    score=score,
+                    matched_terms=matched_terms,
+                )
+            )
+
+        candidates.sort(key=lambda result: (-result.score, result.passage.id))
+        return RetrievalOutcome(question=question, results=tuple(candidates[:top_k]))

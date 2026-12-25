@@ -7,7 +7,7 @@
       name="description"
       content="铁路小课堂是一个面向学生的铁路科普问答开源项目。"
     />
-    <title>铁路小课堂 · 第一阶段</title>
+    <title>铁路小课堂 · 第二阶段资料检索</title>
     <link rel="stylesheet" href="/static/styles.css" />
     <script src="/static/app.js" defer></script>
   </head>
@@ -20,7 +20,7 @@
           <small>RAILWAY CLASSROOM</small>
         </span>
       </a>
-      <span class="stage-label">第一阶段 · 项目骨架</span>
+      <span class="stage-label">第二阶段 · BM25 资料检索</span>
     </header>
 
     <main>
@@ -29,12 +29,12 @@
           <p class="eyebrow">面向学生的铁路科普开源项目</p>
           <h1>从可靠资料出发，<br />认识铁路的世界。</h1>
           <p class="lead">
-            这里将提供有出处、能核对、遇到未知会明确说明的铁路知识问答。
-            当前页面用于确认基础运行环境，问答功能将在后续阶段逐步加入。
+            输入一个铁路问题，系统会用 BM25 在已整理的知识库中查找原文片段。
+            当前只展示检索依据，不会调用模型生成回答，也不会编造资料以外的内容。
           </p>
           <div class="hero-actions">
-            <a class="button primary" href="/docs">查看接口文档</a>
-            <a class="button secondary" href="#roadmap">了解后续功能</a>
+            <a class="button primary" href="#retrieval">开始检索资料</a>
+            <a class="button secondary" href="/docs">查看接口文档</a>
           </div>
         </div>
 
@@ -56,12 +56,12 @@
               <dd id="document-title">等待读取</dd>
             </div>
             <div>
-              <dt>AI 问答</dt>
-              <dd><span class="muted-dot"></span>计划在第三阶段开放</dd>
+              <dt>资料检索</dt>
+              <dd><span class="online-dot"></span>BM25 已启用</dd>
             </div>
           </dl>
           <p class="status-note">
-            第一阶段不会调用模型，也不需要填写 API 密钥即可启动。
+            当前阶段不调用模型，也不需要填写 API 密钥即可完成检索。
           </p>
         </aside>
       </section>
@@ -101,21 +101,21 @@
           <h2 id="roadmap-heading">先让资料可查，再让回答有据</h2>
         </div>
         <ol class="roadmap-list">
-          <li class="current">
+          <li class="done">
             <span>01</span>
             <div>
               <strong>项目骨架</strong>
               <p>页面、健康接口和示例资料读取。</p>
             </div>
-            <em>当前阶段</em>
+            <em>已完成</em>
           </li>
-          <li>
+          <li class="current">
             <span>02</span>
             <div>
               <strong>资料检索</strong>
               <p>用 BM25 找到与问题最相关的原文片段。</p>
             </div>
-            <em>计划中</em>
+            <em>当前阶段</em>
           </li>
           <li>
             <span>03</span>
@@ -128,21 +128,60 @@
         </ol>
       </section>
 
-      <section class="placeholder-panel" aria-labelledby="qa-heading">
-        <div>
-          <p class="card-kicker">问答区域</p>
-          <h2 id="qa-heading">AI 问答将在第三阶段接入</h2>
-          <p>当前版本可以先检查服务状态，但输入框和“开始提问”按钮暂不启用。</p>
+      <section id="retrieval" class="retrieval-panel" aria-labelledby="retrieval-heading">
+        <div class="retrieval-intro">
+          <p class="card-kicker">第二阶段 · 检索工作台</p>
+          <h2 id="retrieval-heading">先找原文，再谈回答</h2>
+          <p>
+            这里返回的是知识库中的原始段落和来源信息。没有达到证据门槛时，
+            页面会明确显示“资料不足”，不会请求任何大模型。
+          </p>
+          <ul class="retrieval-rules">
+            <li>中文分词后计算 BM25 相关度</li>
+            <li>同时检查分数和关键词覆盖率</li>
+            <li>每条结果都显示对应的公开来源</li>
+          </ul>
         </div>
-        <div class="disabled-ask" aria-disabled="true">
-          <label for="question-preview">向铁路小课堂提问</label>
-          <input
-            id="question-preview"
-            type="text"
-            value="请先完成资料检索和证据检查"
-            disabled
-          />
-          <button type="button" disabled>开始提问</button>
+
+        <div class="retrieval-workbench">
+          <form id="retrieval-form" class="retrieval-form">
+            <label for="question-input">输入铁路问题</label>
+            <div class="question-row">
+              <input
+                id="question-input"
+                name="question"
+                type="search"
+                minlength="2"
+                maxlength="200"
+                placeholder="例如：我国标准轨距是多少毫米？"
+                autocomplete="off"
+                required
+              />
+              <button id="retrieve-button" type="submit">检索资料</button>
+            </div>
+            <div class="sample-questions" aria-label="示例问题">
+              <span>试试这些：</span>
+              <button type="button" data-question="我国标准轨距是多少毫米？">标准轨距</button>
+              <button type="button" data-question="蒸汽机车和电力机车分别靠什么提供动力？">
+                机车动力
+              </button>
+              <button type="button" data-question="唐胥铁路什么时候修建？">铁路历史</button>
+              <button type="button" data-question="在站台候车时要注意什么？">安全常识</button>
+            </div>
+            <div class="result-count-row">
+              <label for="result-count">最多返回</label>
+              <select id="result-count" name="top_k">
+                <option value="1">1 条资料</option>
+                <option value="3" selected>3 条资料</option>
+                <option value="5">5 条资料</option>
+              </select>
+            </div>
+          </form>
+
+          <p id="retrieval-feedback" class="retrieval-feedback" aria-live="polite">
+            输入问题后，这里会显示检索状态和原文证据。
+          </p>
+          <div id="results-list" class="results-list" aria-live="polite"></div>
         </div>
       </section>
     </main>

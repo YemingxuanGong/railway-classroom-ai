@@ -1,0 +1,39 @@
+{
+  "documents": [
+    {
+      "id": "railway-basics",
+      "path": "railway-basics.md",
+      "title": "铁路基础知识示例",
+      "category": "铁路基础",
+      "source_ids": ["S1"]
+    },
+    {
+      "id": "locomotive-basics",
+      "path": "locomotive-basics.md",
+      "title": "机车动力入门",
+      "category": "机车",
+      "source_ids": ["S3"]
+    },
+    {
+      "id": "station-services",
+      "path": "station-services.md",
+      "title": "铁路车站服务",
+      "category": "车站",
+      "source_ids": ["S4"]
+    },
+    {
+      "id": "railway-history",
+      "path": "railway-history.md",
+      "title": "中国铁路历史",
+      "category": "铁路历史",
+      "source_ids": ["S5"]
+    },
+    {
+      "id": "station-safety",
+      "path": "station-safety.md",
+      "title": "铁路安全常识",
+      "category": "安全知识",
+      "source_ids": ["S2"]
+    }
+  ]
+}

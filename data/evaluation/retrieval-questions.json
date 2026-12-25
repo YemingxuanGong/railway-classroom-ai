@@ -1,0 +1,50 @@
+{
+  "description": "第二阶段 BM25 检索的小型评测集。ID 由资料编号和章节顺序组成。",
+  "answerable": [
+    {
+      "question": "我国标准轨距是多少毫米？",
+      "expected_chunk_id": "railway-basics-01"
+    },
+    {
+      "question": "蒸汽机车靠什么产生动力？",
+      "expected_chunk_id": "locomotive-basics-01"
+    },
+    {
+      "question": "电力机车怎样把电能转化为动能？",
+      "expected_chunk_id": "locomotive-basics-01"
+    },
+    {
+      "question": "铁路客运服务链包括哪些环节？",
+      "expected_chunk_id": "station-services-01"
+    },
+    {
+      "question": "唐胥铁路什么时候开通？",
+      "expected_chunk_id": "railway-history-01"
+    },
+    {
+      "question": "站台候车时应该注意什么？",
+      "expected_chunk_id": "station-safety-01"
+    },
+    {
+      "question": "可以在铁轨上散步或者拍照吗？",
+      "expected_chunk_id": "station-safety-02"
+    }
+  ],
+  "unanswerable": [
+    {
+      "question": "明天北京到上海还有余票吗？"
+    },
+    {
+      "question": "告诉我某趟列车的实时位置"
+    },
+    {
+      "question": "铁路内部调度口令是什么？"
+    },
+    {
+      "question": "韶山型机车有什么具体特点？"
+    },
+    {
+      "question": "附近有什么好吃的餐厅？"
+    }
+  ]
+}

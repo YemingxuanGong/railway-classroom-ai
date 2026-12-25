@@ -1,5 +1,5 @@
 {
-  "description": "第一阶段示例资料的来源清单。正文为项目自行概括，只保留公开链接用于事实核对。",
+  "description": "内置铁路科普资料的来源清单。正文为项目自行概括，只保留公开链接用于事实核对。",
   "sources": [
     {
       "id": "S1",
@@ -18,6 +18,33 @@
       "published_at": "2025-05-24",
       "accessed_at": "2026-12-26",
       "usage_note": "仅用于核对站台安全常识，项目正文为自行概括；具体现场要求以车站公告和工作人员引导为准。"
+    },
+    {
+      "id": "S3",
+      "title": "速度之变 写在“脸”上",
+      "publisher": "中国国家铁路集团有限公司网站",
+      "url": "http://www.china-railway.com.cn/tlwh/tlbwg/tllwjhsh/201812/t20181228_91967.html",
+      "published_at": "2018-12-28",
+      "accessed_at": "2026-12-26",
+      "usage_note": "仅用于核对蒸汽、内燃和电力机车的基本动力来源，项目正文为自行概括，未收录原文。"
+    },
+    {
+      "id": "S4",
+      "title": "关于《铁路旅客运输服务质量》标准专家解读",
+      "publisher": "国家铁路局",
+      "url": "https://source.nra.gov.cn/xxgk/gkml/ztjg/bzgf/bzjd/202010/t20201026_319550.shtml",
+      "published_at": "2020-10-26",
+      "accessed_at": "2026-12-26",
+      "usage_note": "仅用于核对旅客运输服务链的基本环节，项目正文为自行概括。"
+    },
+    {
+      "id": "S5",
+      "title": "新华每日电讯：从唐胥到京奉：中国铁路从这里走来",
+      "publisher": "中国国家铁路集团有限公司网站（转载新华每日电讯）",
+      "url": "http://www.china-railway.com.cn/xwzx/mtjj/xhs/xinhuanet/202409/t20240906_137803.html",
+      "published_at": "2024-09-06",
+      "accessed_at": "2026-12-26",
+      "usage_note": "仅用于核对唐胥铁路的修建时间、连接地点和早期运输用途，项目正文为自行概括。"
     }
   ]
 }

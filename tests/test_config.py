@@ -1,7 +1,7 @@
 from app.config import load_settings
 
 
-def test_stage_one_runs_without_model_configuration(monkeypatch) -> None:
+def test_current_project_runs_without_model_configuration(monkeypatch) -> None:
     # 不让开发者本机已有的 .env 影响测试，只检查变量缺失时的行为。
     monkeypatch.setattr("app.config.load_dotenv", lambda *_args, **_kwargs: False)
     monkeypatch.delenv("LLM_API_KEY", raising=False)

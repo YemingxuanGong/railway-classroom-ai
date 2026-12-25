@@ -1,6 +1,6 @@
-"""铁路小课堂第一阶段入口。
+"""铁路小课堂后端入口。
 
-本阶段只提供网页骨架、健康检查和对一份示例资料的读取。
+当前提供网页、健康检查和第二阶段 BM25 资料检索，不调用模型生成回答。
 """
 
 from __future__ import annotations
@@ -12,10 +12,22 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.corpus import load_corpus
+from app.retrieval import RetrievalEngine
+from app.schemas import (
+    PassageResult,
+    RetrieveRequest,
+    RetrieveResponse,
+    SourceReference,
+)
+
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_DIR = PROJECT_ROOT / "public"
 DEMO_DOCUMENT_PATH = PROJECT_ROOT / "data" / "corpus" / "railway-basics.md"
+
+CORPUS = load_corpus()
+RETRIEVAL_ENGINE = RetrievalEngine(CORPUS.passages)
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,14 +55,14 @@ def load_demo_document(path: Path = DEMO_DOCUMENT_PATH) -> DemoDocument:
 
 app = FastAPI(
     title="铁路小课堂 API",
-    description="铁路科普 AI 问答项目。当前为第一阶段骨架，不提供模型问答。",
-    version="0.1.0-stage1",
+    description="铁路科普 AI 问答项目。当前提供 BM25 资料检索，不提供模型问答。",
+    version="0.2.0-stage2",
 )
 
 
 @app.get("/api/health", tags=["系统"], summary="检查服务和示例资料")
 def health_check() -> dict[str, object]:
-    """返回第一阶段的最小运行状态，不包含环境变量或模型密钥信息。"""
+    """返回最小运行状态，不包含环境变量或模型密钥信息。"""
 
     document = load_demo_document()
     return {
@@ -63,6 +75,57 @@ def health_check() -> dict[str, object]:
             "loaded": True,
         },
     }
+
+
+@app.post(
+    "/api/retrieve",
+    response_model=RetrieveResponse,
+    tags=["资料检索"],
+    summary="检索铁路资料，不生成 AI 回答",
+)
+def retrieve(request: RetrieveRequest) -> RetrieveResponse:
+    """用 BM25 查找原文片段，并应用分数与关键词覆盖门槛。"""
+
+    outcome = RETRIEVAL_ENGINE.search(request.question, top_k=request.top_k)
+    if not outcome.has_evidence:
+        return RetrieveResponse(
+            question=request.question,
+            status="insufficient_evidence",
+            message="资料不足，现有知识库中没有找到足够相关的依据。",
+            results=[],
+        )
+
+    results = []
+    for result in outcome.results:
+        passage = result.passage
+        results.append(
+            PassageResult(
+                id=passage.id,
+                document_id=passage.document_id,
+                document_title=passage.document_title,
+                title=passage.title,
+                category=passage.category,
+                text=passage.text,
+                score=round(result.score, 4),
+                matched_terms=list(result.matched_terms),
+                sources=[
+                    SourceReference(
+                        id=CORPUS.sources[source_id].id,
+                        title=CORPUS.sources[source_id].title,
+                        publisher=CORPUS.sources[source_id].publisher,
+                        url=CORPUS.sources[source_id].url,
+                    )
+                    for source_id in passage.source_ids
+                ],
+            )
+        )
+
+    return RetrieveResponse(
+        question=request.question,
+        status="matched",
+        message="已找到可用于后续回答的原始资料片段；当前阶段不会生成 AI 回答。",
+        results=results,
+    )
 
 
 @app.get("/", include_in_schema=False)
