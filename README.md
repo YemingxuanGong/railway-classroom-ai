@@ -4,7 +4,11 @@
 
 铁路小课堂是一个面向学生的开源铁路科普问答项目，覆盖机车、车站、铁路历史和安全知识。项目采用检索增强生成（RAG）：先在可靠资料中查找证据，再让兼容 OpenAI 接口的模型概括答案，并让用户查看原文和来源。
 
-当前已完成本项目的第 1～4 阶段：项目骨架、BM25 检索、有据问答、浏览器本地资料上传。
+当前已完成本项目的第 1～5 阶段：项目骨架、BM25 检索、有据问答、浏览器本地资料上传和 Render 部署。
+
+线上版本：<https://railway-classroom-ai.onrender.com>
+
+> Render 免费实例长时间无人访问后会休眠，首次打开可能需要等待几十秒。
 
 ## 已实现功能
 
@@ -153,6 +157,8 @@ curl http://127.0.0.1:8000/api/qa \
 4. 部署完成后访问 Render 提供的 `onrender.com` 地址。
 
 免费实例长时间无人访问后会休眠，下一次请求可能需要等待重新启动。个人资料保存在浏览器 IndexedDB，因此不依赖服务器磁盘或持久卷。
+
+当前线上地址为 <https://railway-classroom-ai.onrender.com>。GitHub 的 `main` 分支更新后，Render Blueprint 会自动触发新部署。
 
 需要开放 AI 问答时，在 Render 项目的 Environment Variables 中添加 `LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL`，可选 `LLM_TIMEOUT_SECONDS`。没有模型变量时，检索和个人资料功能仍可使用。
 
