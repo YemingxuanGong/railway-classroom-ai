@@ -8,7 +8,7 @@ from app.platform.content_service import (
     submit_for_review,
     withdraw_version,
 )
-from app.platform.models import SourceRecord
+from app.platform.models import ImmutableSourceError, SourceRecord
 from app.platform.public_service import (
     PublishedExhibitNotFound,
     build_reviewed_evidence,
@@ -161,8 +161,8 @@ def test_only_approved_bound_sources_are_public(db_session):
     )
     db_session.add(pending)
     db_session.flush()
-    version.sources.append(pending)
-    db_session.commit()
+    with pytest.raises(ImmutableSourceError):
+        version.sources.append(pending)
 
     view = get_published_exhibit(db_session, "museum", "exhibit-museum")
 

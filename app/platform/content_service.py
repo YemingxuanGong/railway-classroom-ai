@@ -190,6 +190,8 @@ def attach_approved_sources(
 ) -> None:
     """把本机构已审核来源绑定到当前草稿，由调用方统一提交事务。"""
 
+    if version.state != "draft":
+        raise InvalidTransition("只有草稿版本可以绑定资料来源")
     unique_ids = list(dict.fromkeys(source_ids))
     if len(unique_ids) > 30:
         raise ValueError("单个版本最多绑定 30 个来源")

@@ -185,6 +185,29 @@ class ContentVersion(Base):
     sources: Mapped[list[SourceRecord]] = relationship(secondary=content_version_sources)
 
 
+@event.listens_for(ContentVersion.sources, "append")
+def _block_source_append_after_draft(version: ContentVersion, source: SourceRecord, initiator) -> None:
+    if version.state != "draft":
+        raise ImmutableSourceError("只有草稿版本可以增加资料来源")
+
+
+@event.listens_for(ContentVersion.sources, "remove")
+def _block_source_remove_after_draft(version: ContentVersion, source: SourceRecord, initiator) -> None:
+    if version.state != "draft":
+        raise ImmutableSourceError("只有草稿版本可以移除资料来源")
+
+
+@event.listens_for(ContentVersion.sources, "set")
+def _block_source_replace_after_draft(
+    version: ContentVersion,
+    new_sources,
+    old_sources,
+    initiator,
+) -> None:
+    if version.state != "draft":
+        raise ImmutableSourceError("只有草稿版本可以替换资料来源")
+
+
 class ReviewAction(Base):
     __tablename__ = "review_actions"
 
