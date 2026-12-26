@@ -180,7 +180,6 @@ def ask_public_exhibit(
     quota: DatabaseQuotaGate = Depends(get_public_quota),
 ) -> PublicAskResponse:
     _check_rate(request, db, "retrieval")
-    _check_rate(request, db, "ai")
     result = answer_public_question(
         db,
         VisitorQuestion(
@@ -191,6 +190,7 @@ def ask_public_exhibit(
         ),
         model,
         quota,
+        anonymous_ai_gate=lambda: _check_rate(request, db, "ai"),
     )
 
     organization = None

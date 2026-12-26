@@ -4,19 +4,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Protocol
+from typing import Callable, Protocol
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
 from app.llm import ChatModel, ModelNotConfigured, ModelRequestError
 from app.platform.models import ConflictGroup, Exhibit, Exhibition, Zone, utcnow
-from app.platform.public_models import AnswerRecord, UsageCounter
+from app.platform.public_models import AnswerRecord
 from app.platform.public_service import (
     PublishedExhibitView,
     build_reviewed_evidence,
     get_published_exhibit,
 )
+from app.platform.quota import increment_usage_counter
 from app.qa import QAService
 from app.retrieval import OUT_OF_SCOPE_PATTERN
 from app.retrieval import RetrievalEngine, SearchResult
@@ -239,22 +240,13 @@ def _increment_counter(
     retrieval_calls: int = 0,
     no_result_count: int = 0,
 ) -> None:
-    usage_date = utcnow().date().isoformat()
-    counter = (
-        db.query(UsageCounter)
-        .filter_by(organization_id=organization_id, usage_date=usage_date)
-        .one_or_none()
+    increment_usage_counter(
+        db,
+        organization_id,
+        ai_calls=ai_calls,
+        retrieval_calls=retrieval_calls,
+        no_result_count=no_result_count,
     )
-    if counter is None:
-        counter = UsageCounter(
-            organization_id=organization_id,
-            usage_date=usage_date,
-        )
-        db.add(counter)
-        db.flush()
-    counter.ai_calls += ai_calls
-    counter.retrieval_calls += retrieval_calls
-    counter.no_result_count += no_result_count
 
 
 def _answer_record(
@@ -327,6 +319,7 @@ def answer_public_question(
     question: VisitorQuestion,
     model: ChatModel | None,
     quota: QuotaGate | None = None,
+    anonymous_ai_gate: Callable[[], None] | None = None,
 ) -> PublicAnswer:
     """按证据计划生成公开回答，并记录短期快照与匿名用量。"""
 
@@ -384,10 +377,33 @@ def answer_public_question(
             "本日 AI 讲解次数已用完，已审核的原文内容仍可继续阅读。",
         )
 
+    quota_finalized = False
+
+    def consume_reservation() -> None:
+        nonlocal quota_finalized
+        reservation.consume()
+        quota_finalized = True
+
+    def release_reservation() -> None:
+        nonlocal quota_finalized
+        if quota_finalized:
+            return
+        db.rollback()
+        try:
+            reservation.release()
+        except Exception:
+            # A concurrent reconciliation may have released the same durable row.
+            db.rollback()
+            reservation.release()
+        quota_finalized = True
+
     try:
+        # 只有证据充足、模型对象存在且额度已成功预留后，才消耗匿名 AI 次数。
+        if anonymous_ai_gate is not None:
+            anonymous_ai_gate()
         result = QAService(model).answer(question_text, plan.evidence)
     except ModelRequestError:
-        reservation.release()
+        release_reservation()
         return _public_answer(
             "model_unavailable",
             plan.scope,
@@ -395,18 +411,21 @@ def answer_public_question(
             "AI 讲解暂时不可用，已保留本次检索到的资料，请稍后重试。",
         )
     except ModelNotConfigured:
-        reservation.release()
+        release_reservation()
         return _public_answer(
             "model_unavailable",
             plan.scope,
             plan.evidence,
             "AI 讲解尚未配置，请阅读下方已审核资料。",
         )
+    except Exception:
+        release_reservation()
+        raise
 
     def finish_model_call(*, no_result: bool = False):
         """模型完成响应后消耗一次额度；额度预留本身已计入 AI 调用次数。"""
 
-        reservation.consume()
+        consume_reservation()
         if plan.organization_id:
             _increment_counter(
                 db,
@@ -415,51 +434,55 @@ def answer_public_question(
                 no_result_count=int(no_result),
             )
             db.commit()
+    try:
+        if result.status == "unverified":
+            finish_model_call()
+            return _public_answer(
+                "unverified", plan.scope, plan.evidence, result.message
+            )
 
-    if result.status == "unverified":
-        finish_model_call()
-        return _public_answer(
-            "unverified",
-            plan.scope,
-            plan.evidence,
-            result.message,
-        )
+        if result.status == "insufficient_evidence" or result.answer is None:
+            finish_model_call(no_result=True)
+            return _public_answer(
+                "insufficient_evidence", plan.scope, plan.evidence, result.message
+            )
 
-    if result.status == "insufficient_evidence" or result.answer is None:
-        finish_model_call(no_result=True)
-        return _public_answer(
-            "insufficient_evidence",
-            plan.scope,
-            plan.evidence,
-            result.message,
-        )
+        max_chars = MODE_MAX_CHARS.get(question.mode, 500)
+        if len(result.answer) > max_chars:
+            finish_model_call()
+            return _public_answer(
+                "unverified",
+                plan.scope,
+                plan.evidence,
+                "模型回答超过当前讲解模式的篇幅限制，已隐藏，请查看原文证据。",
+            )
 
-    max_chars = MODE_MAX_CHARS.get(question.mode, 500)
-    if len(result.answer) > max_chars:
-        finish_model_call()
-        return _public_answer(
-            "unverified",
-            plan.scope,
-            plan.evidence,
-            "模型回答超过当前讲解模式的篇幅限制，已隐藏，请查看原文证据。",
-        )
-
-    if plan.organization_id:
-        if not plan.exhibit_id or not plan.content_version_id:
-            raise ValueError("证据计划缺少请求展项或当前发布版本")
-        record = _answer_record(
-            db,
-            plan.organization_id,
-            plan.exhibit_id,
-            plan.content_version_id,
-            question.mode,
-            plan.scope,
-            question_text,
-            result.answer,
-            result.citation_ids,
-            plan.evidence,
-            getattr(model, "model", "mock"),
-        )
+        if plan.organization_id:
+            if not plan.exhibit_id or not plan.content_version_id:
+                raise ValueError("证据计划缺少请求展项或当前发布版本")
+            record = _answer_record(
+                db,
+                plan.organization_id,
+                plan.exhibit_id,
+                plan.content_version_id,
+                question.mode,
+                plan.scope,
+                question_text,
+                result.answer,
+                result.citation_ids,
+                plan.evidence,
+                getattr(model, "model", "mock"),
+            )
+            finish_model_call()
+            return _public_answer(
+                "answered",
+                plan.scope,
+                plan.evidence,
+                result.message,
+                answer=result.answer,
+                answer_id=record.id,
+                citation_ids=result.citation_ids,
+            )
         finish_model_call()
         return _public_answer(
             "answered",
@@ -467,16 +490,9 @@ def answer_public_question(
             plan.evidence,
             result.message,
             answer=result.answer,
-            answer_id=record.id,
+            answer_id=str(uuid4()),
             citation_ids=result.citation_ids,
         )
-    reservation.consume()
-    return _public_answer(
-        "answered",
-        plan.scope,
-        plan.evidence,
-        result.message,
-        answer=result.answer,
-        answer_id=str(uuid4()),
-        citation_ids=result.citation_ids,
-    )
+    except Exception:
+        release_reservation()
+        raise

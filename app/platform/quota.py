@@ -8,6 +8,7 @@ import ipaddress
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 from fastapi import Request
 from sqlalchemy import update
@@ -20,6 +21,7 @@ from app.platform.public_models import (
     AnonymousThrottle,
     MonthlyUsageCounter,
     PlatformMonthlyUsage,
+    QuotaReservationRecord,
     UsageCounter,
 )
 
@@ -30,6 +32,7 @@ MAX_AI_PER_MINUTE = 5
 MAX_RETRIEVAL_PER_MINUTE = 30
 MAX_FEEDBACK_PER_MINUTE = 10
 ALLOWED_LICENSE_STATUSES = frozenset({"active", "pilot"})
+RESERVATION_TTL_SECONDS = 120
 
 
 class QuotaExceeded(Exception):
@@ -140,6 +143,55 @@ def _insert_or_bump(db: Session, table, values: dict, bump_column: str, conflict
         dialect, table, values, bump_column, conflict_columns
     )
     db.execute(statement)
+
+
+def increment_usage_counter(
+    db: Session,
+    organization_id: str,
+    *,
+    ai_calls: int = 0,
+    retrieval_calls: int = 0,
+    no_result_count: int = 0,
+    feedback_count: int = 0,
+    now: datetime | None = None,
+) -> None:
+    """以数据库原子 upsert 累加某机构当日统计量。"""
+
+    current = now or _utcnow()
+    usage_date = current.date().isoformat()
+    amounts = {
+        "ai_calls": ai_calls,
+        "retrieval_calls": retrieval_calls,
+        "no_result_count": no_result_count,
+        "feedback_count": feedback_count,
+    }
+    if not any(amounts.values()):
+        return
+    values = {
+        "id": str(uuid4()),
+        "organization_id": organization_id,
+        "usage_date": usage_date,
+        "ai_calls": ai_calls,
+        "ai_quota_used": 0,
+        "retrieval_calls": retrieval_calls,
+        "no_result_count": no_result_count,
+        "feedback_count": feedback_count,
+    }
+    dialect = _supported_dialect(db)
+    if dialect == "sqlite":
+        statement = sqlite_insert(UsageCounter).values(**values)
+    else:
+        statement = pg_insert(UsageCounter).values(**values)
+    statement = statement.on_conflict_do_update(
+        index_elements=[UsageCounter.organization_id, UsageCounter.usage_date],
+        set_={
+            name: getattr(UsageCounter, name) + amount
+            for name, amount in amounts.items()
+            if amount
+        },
+    )
+    db.execute(statement)
+    db.flush()
 
 
 def _throttle_key(
@@ -306,6 +358,7 @@ class QuotaReservation:
     organization_id: str
     usage_date: str
     usage_month: str
+    record_id: str
     state: str = field(default="active", init=False, repr=False)
 
     def consume(self) -> None:
@@ -315,7 +368,23 @@ class QuotaReservation:
             return
         if self.state == "released":
             raise InvalidQuotaReservationTransition("已释放的额度不能再次消费")
-        self.state = "consumed"
+        result = self.db.execute(
+            update(QuotaReservationRecord)
+            .where(
+                QuotaReservationRecord.id == self.record_id,
+                QuotaReservationRecord.status == "active",
+            )
+            .values(status="consumed", consumed_at=_utcnow())
+        )
+        self.db.commit()
+        if result.rowcount == 1:
+            self.state = "consumed"
+            return
+        current = self.db.get(QuotaReservationRecord, self.record_id)
+        if current is not None and current.status == "consumed":
+            self.state = "consumed"
+            return
+        raise InvalidQuotaReservationTransition("额度预留状态不允许消费")
 
     def release(self) -> None:
         """把预留返还一次；重复释放幂等，消费后不可再释放。"""
@@ -324,11 +393,67 @@ class QuotaReservation:
             return
         if self.state == "consumed":
             raise InvalidQuotaReservationTransition("已消费的额度不能再次释放")
+        result = self.db.execute(
+            update(QuotaReservationRecord)
+            .where(
+                QuotaReservationRecord.id == self.record_id,
+                QuotaReservationRecord.status == "active",
+            )
+            .values(status="released", released_at=_utcnow())
+        )
+        if result.rowcount != 1:
+            self.db.rollback()
+            current = self.db.get(QuotaReservationRecord, self.record_id)
+            if current is not None and current.status == "released":
+                self.state = "released"
+                return
+            raise InvalidQuotaReservationTransition("额度预留状态不允许释放")
         _decrement_daily(self.db, self.organization_id, self.usage_date)
         _decrement_monthly(self.db, self.organization_id, self.usage_month)
         _decrement_platform_monthly(self.db, self.usage_month)
         self.db.commit()
         self.state = "released"
+
+
+def _as_aware(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+def reconcile_stale_quota_reservations(
+    db: Session,
+    *,
+    now: datetime | None = None,
+) -> int:
+    """释放进程崩溃或异常中断后遗留的过期 active 预留。"""
+
+    current = now or _utcnow()
+    active_records = (
+        db.query(QuotaReservationRecord)
+        .filter(QuotaReservationRecord.status == "active")
+        .all()
+    )
+    released = 0
+    for record in active_records:
+        if _as_aware(record.expires_at) > current:
+            continue
+        result = db.execute(
+            update(QuotaReservationRecord)
+            .where(
+                QuotaReservationRecord.id == record.id,
+                QuotaReservationRecord.status == "active",
+            )
+            .values(status="released", released_at=current)
+        )
+        if result.rowcount != 1:
+            continue
+        _decrement_daily(db, record.organization_id, record.usage_date)
+        _decrement_monthly(db, record.organization_id, record.usage_month)
+        _decrement_platform_monthly(db, record.usage_month)
+        released += 1
+    db.commit()
+    return released
 
 
 def reserve_ai_call(
@@ -374,6 +499,18 @@ def reserve_ai_call(
             organization_id=organization_id,
             usage_date=current.date().isoformat(),
             usage_month=current.strftime("%Y-%m"),
+            record_id=str(uuid4()),
+        )
+        db.add(
+            QuotaReservationRecord(
+                id=reservation.record_id,
+                organization_id=organization_id,
+                usage_date=reservation.usage_date,
+                usage_month=reservation.usage_month,
+                status="active",
+                created_at=current,
+                expires_at=current + timedelta(seconds=RESERVATION_TTL_SECONDS),
+            )
         )
         # 在模型调用前提交，避免把外部 30 秒请求留在事务中。
         db.commit()
