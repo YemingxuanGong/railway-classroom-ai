@@ -128,6 +128,38 @@ def create_pending_version_with_source(db, fixture, rights_basis):
     return submit_for_review(db, fixture.org.id, version.id, fixture.editor.id)
 
 
+def create_pending_version_with_source_url(db, fixture, url):
+    body = {
+        mode: {"title": "讲解", "body": f"{mode} 讲解正文", "suggested_questions": ["这是什么？"]}
+        for mode in ("public", "student", "advanced", "teacher")
+    }
+    source = SourceRecord(
+        organization_id=fixture.org.id,
+        title="来源待核对",
+        publisher="公开机构",
+        url=url,
+        published_on="2026-01-01",
+        accessed_on="2026-12-26",
+        rights_basis="项目自行概括公开资料，未收录原文",
+        review_state="approved",
+    )
+    version = ContentVersion(
+        organization_id=fixture.org.id,
+        exhibit_id=fixture.exhibit.id,
+        version_number=1,
+        state="draft",
+        body_json=body,
+        contains_ai_draft=False,
+        created_by=fixture.editor.id,
+    )
+    version.sources.append(source)
+    db.add(version)
+    db.flush()
+    fixture.exhibit.latest_version_id = version.id
+    db.commit()
+    return submit_for_review(db, fixture.org.id, version.id, fixture.editor.id)
+
+
 def seed_two_orgs_with_version(db):
     a = seed_org_roles(db, slug="org-a")
     b = seed_org_roles(db, slug="org-b")

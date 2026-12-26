@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from urllib.parse import urlparse
 
 from sqlalchemy.orm import Session
 
@@ -131,8 +132,9 @@ def validate_sources_ready(db: Session, version: ContentVersion) -> None:
                 normalized in {"未知", "unknown"} or len(normalized) < 2
             ):
                 raise SourceReadinessError("资料来源权利依据不明确，不能发布")
-        if not source.url.startswith(("http://", "https://")):
-            raise SourceReadinessError("资料来源信息不完整，不能发布")
+        parsed_url = urlparse((source.url or "").strip())
+        if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+            raise SourceReadinessError("资料来源链接必须是有效的 http 或 https 地址")
 
 
 def mark_conflicting_sources(
@@ -143,6 +145,9 @@ def mark_conflicting_sources(
     scope_note: str,
 ) -> ConflictGroup:
     _assert_role(db, organization_id, reviewer_id, {"owner", "reviewer"})
+    normalized_scope_note = (scope_note or "").strip()
+    if not normalized_scope_note:
+        raise ValueError("冲突范围说明不能为空")
     unique_ids = list(dict.fromkeys(source_ids))
     if len(unique_ids) < 2:
         raise ValueError("冲突组至少需要两个来源")
@@ -164,7 +169,7 @@ def mark_conflicting_sources(
     group = ConflictGroup(
         organization_id=organization_id,
         reviewer_id=reviewer_id,
-        scope_note=scope_note.strip(),
+        scope_note=normalized_scope_note,
         source_ids=unique_ids,
     )
     db.add(group)
