@@ -13,14 +13,43 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.platform.db import get_session
-from app.platform.models import Membership, Organization, StaffSession, User, utcnow
+from app.platform.models import (
+    ContentVersion,
+    Exhibit,
+    Exhibition,
+    Membership,
+    Organization,
+    StaffSession,
+    User,
+    utcnow,
+)
 from app.platform.schemas import (
+    ApproveVersionRequest,
+    ContentVersionOut,
+    CreateExhibitRequest,
+    ExhibitionOut,
     StaffAuthResponse,
     StaffLoginRequest,
     StaffLogoutResponse,
     StaffMembershipSummary,
+    UpdateVersionRequest,
+    WithdrawVersionRequest,
 )
 from app.platform.security import create_staff_session, hash_password, verify_password
+from app.platform.content_service import (
+    InvalidTransition,
+    PermissionDenied,
+    ResourceNotFound,
+    ReviewSeparationError,
+    SourceReadinessError,
+    approve_and_publish,
+    create_exhibit_draft,
+    get_version_for_org,
+    restore_version_as_draft,
+    submit_for_review,
+    withdraw_version,
+)
+from app.platform.dependencies import get_current_staff, require_roles
 
 
 SESSION_COOKIE_NAME = "rca_session"
@@ -167,3 +196,172 @@ def logout(
         samesite="lax",
     )
     return StaffLogoutResponse(status="ok")
+
+
+def _service_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, ResourceNotFound):
+        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    if isinstance(exc, (PermissionDenied, ReviewSeparationError)):
+        return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    if isinstance(exc, InvalidTransition):
+        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    if isinstance(exc, SourceReadinessError):
+        return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    if isinstance(exc, ValueError):
+        return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="服务器内部错误")
+
+
+def _version_out(version: ContentVersion) -> ContentVersionOut:
+    return ContentVersionOut(
+        id=version.id,
+        exhibit_id=version.exhibit_id,
+        version_number=version.version_number,
+        state=version.state,
+        body_json=version.body_json or {},
+        contains_ai_draft=version.contains_ai_draft,
+        created_by=version.created_by,
+        submitted_by=version.submitted_by,
+        reviewed_by=version.reviewed_by,
+        review_comment=version.review_comment,
+        withdrawn_reason=version.withdrawn_reason,
+        created_at=version.created_at.isoformat(),
+        submitted_at=version.submitted_at.isoformat() if version.submitted_at else None,
+        reviewed_at=version.reviewed_at.isoformat() if version.reviewed_at else None,
+        published_at=version.published_at.isoformat() if version.published_at else None,
+        withdrawn_at=version.withdrawn_at.isoformat() if version.withdrawn_at else None,
+    )
+
+
+@router.get("/orgs/{slug}/exhibitions", response_model=list[ExhibitionOut])
+def list_exhibitions(
+    context=Depends(get_current_staff),
+    db: Session = Depends(get_session),
+):
+    rows = (
+        db.query(Exhibition)
+        .filter(Exhibition.organization_id == context.organization.id)
+        .order_by(Exhibition.created_at.asc())
+        .all()
+    )
+    return [
+        ExhibitionOut(
+            id=row.id,
+            slug=row.slug,
+            title=row.title,
+            status=row.status,
+            created_at=row.created_at.isoformat(),
+        )
+        for row in rows
+    ]
+
+
+@router.post("/orgs/{slug}/exhibits", response_model=ContentVersionOut)
+def create_exhibit(
+    payload: CreateExhibitRequest,
+    context=Depends(require_roles("owner", "editor")),
+    db: Session = Depends(get_session),
+):
+    try:
+        version = create_exhibit_draft(
+            db,
+            context.organization.id,
+            payload.zone_id,
+            payload.slug,
+            payload.title,
+            context.user.id,
+        )
+        return _version_out(version)
+    except Exception as exc:
+        raise _service_error(exc) from exc
+
+
+@router.put("/orgs/{slug}/versions/{version_id}", response_model=ContentVersionOut)
+def update_version(
+    version_id: str,
+    payload: UpdateVersionRequest,
+    context=Depends(require_roles("owner", "editor")),
+    db: Session = Depends(get_session),
+):
+    try:
+        version = get_version_for_org(db, context.organization.id, version_id)
+        if version.state != "draft":
+            raise InvalidTransition("只有草稿状态可以编辑")
+        version.body_json = payload.body_json
+        version.contains_ai_draft = payload.contains_ai_draft
+        db.commit()
+        db.refresh(version)
+        return _version_out(version)
+    except Exception as exc:
+        raise _service_error(exc) from exc
+
+
+@router.post("/orgs/{slug}/versions/{version_id}/submit", response_model=ContentVersionOut)
+def submit_version(
+    version_id: str,
+    context=Depends(require_roles("owner", "editor")),
+    db: Session = Depends(get_session),
+):
+    try:
+        version = submit_for_review(db, context.organization.id, version_id, context.user.id)
+        return _version_out(version)
+    except Exception as exc:
+        raise _service_error(exc) from exc
+
+
+@router.post("/orgs/{slug}/versions/{version_id}/approve", response_model=ContentVersionOut)
+def approve_version(
+    version_id: str,
+    payload: ApproveVersionRequest,
+    context=Depends(require_roles("owner", "reviewer")),
+    db: Session = Depends(get_session),
+):
+    try:
+        version = approve_and_publish(
+            db,
+            context.organization.id,
+            version_id,
+            context.user.id,
+            payload.comment,
+        )
+        return _version_out(version)
+    except Exception as exc:
+        raise _service_error(exc) from exc
+
+
+@router.post("/orgs/{slug}/versions/{version_id}/withdraw", response_model=ContentVersionOut)
+def withdraw_publication(
+    version_id: str,
+    payload: WithdrawVersionRequest,
+    context=Depends(require_roles("owner", "reviewer")),
+    db: Session = Depends(get_session),
+):
+    try:
+        version = withdraw_version(
+            db,
+            context.organization.id,
+            version_id,
+            context.user.id,
+            payload.reason,
+        )
+        return _version_out(version)
+    except Exception as exc:
+        raise _service_error(exc) from exc
+
+
+@router.post("/orgs/{slug}/versions/{version_id}/restore", response_model=ContentVersionOut)
+def restore_version(
+    version_id: str,
+    context=Depends(require_roles("owner", "editor")),
+    db: Session = Depends(get_session),
+):
+    try:
+        version = restore_version_as_draft(
+            db,
+            context.organization.id,
+            version_id,
+            context.user.id,
+        )
+        return _version_out(version)
+    except Exception as exc:
+        raise _service_error(exc) from exc

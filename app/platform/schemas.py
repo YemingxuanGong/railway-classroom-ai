@@ -46,3 +46,66 @@ class StaffLogoutResponse(BaseModel):
     """登出结果。"""
 
     status: str
+
+
+OrgSlug = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
+ExhibitSlug = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
+ExhibitTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+
+
+class CreateExhibitRequest(BaseModel):
+    """创建展项草稿。"""
+
+    zone_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=36)]
+    slug: ExhibitSlug
+    title: ExhibitTitle
+
+
+class UpdateVersionRequest(BaseModel):
+    """更新草稿正文。"""
+
+    body_json: dict[str, dict]
+    contains_ai_draft: bool = False
+
+
+class ApproveVersionRequest(BaseModel):
+    """批准待审核版本的审核意见。"""
+
+    comment: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+
+class WithdrawVersionRequest(BaseModel):
+    """撤回当前发布版本。"""
+
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class ExhibitionOut(BaseModel):
+    """机构工作区可见的展馆摘要。"""
+
+    id: str
+    slug: str
+    title: str
+    status: str
+    created_at: str
+
+
+class ContentVersionOut(BaseModel):
+    """机构工作区可见的内容版本摘要。"""
+
+    id: str
+    exhibit_id: str
+    version_number: int
+    state: str
+    body_json: dict
+    contains_ai_draft: bool
+    created_by: str
+    submitted_by: str | None = None
+    reviewed_by: str | None = None
+    review_comment: str | None = None
+    withdrawn_reason: str | None = None
+    created_at: str
+    submitted_at: str | None = None
+    reviewed_at: str | None = None
+    published_at: str | None = None
+    withdrawn_at: str | None = None
