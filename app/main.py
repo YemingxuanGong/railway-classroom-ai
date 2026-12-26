@@ -22,6 +22,7 @@ from app.documents import (
     user_inputs_to_passages,
 )
 from app.llm import ModelNotConfigured, ModelRequestError, create_model
+from app.platform.admin_router import router as staff_auth_router
 from app.qa import QAService
 from app.retrieval import RetrievalEngine, SearchResult
 from app.schemas import (
@@ -72,6 +73,8 @@ app = FastAPI(
     description="铁路科普 AI 问答项目，提供 BM25 资料检索和有证据引用的兼容模型问答。",
     version="0.3.0-stage3",
 )
+
+app.include_router(staff_auth_router)
 
 
 @lru_cache(maxsize=1)
