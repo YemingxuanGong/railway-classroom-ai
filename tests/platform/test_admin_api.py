@@ -347,6 +347,61 @@ def test_catalog_creation_writes_audit_records(api_client, db_session):
     assert zone_audit.metadata_json["slug"] == "audit-zone"
 
 
+def test_exhibit_and_source_creation_write_audit_records(api_client, db_session):
+    fixture = seeded_identity(db_session)
+    owner_csrf = _login_as(api_client, fixture.owner.email)
+    base = f"/api/staff/orgs/{fixture.org.slug}"
+
+    exhibit_response = api_client.post(
+        f"{base}/exhibits",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={
+            "zone_id": fixture.zone.id,
+            "slug": "audited-exhibit",
+            "title": "已审计展项",
+        },
+    )
+    assert exhibit_response.status_code == 200
+    exhibit_id = exhibit_response.json()["exhibit_id"]
+
+    source_response = api_client.post(
+        f"{base}/sources",
+        headers={"X-CSRF-Token": owner_csrf},
+        json=valid_source_payload(),
+    )
+    assert source_response.status_code == 200
+    source_id = source_response.json()["id"]
+
+    exhibit_audit = (
+        db_session.query(AuditLog)
+        .filter(
+            AuditLog.organization_id == fixture.org.id,
+            AuditLog.entity_type == "exhibit",
+            AuditLog.entity_id == exhibit_id,
+            AuditLog.action == "create_draft",
+        )
+        .one()
+    )
+    source_audit = (
+        db_session.query(AuditLog)
+        .filter(
+            AuditLog.organization_id == fixture.org.id,
+            AuditLog.entity_type == "source_record",
+            AuditLog.entity_id == source_id,
+            AuditLog.action == "create",
+        )
+        .one()
+    )
+
+    assert exhibit_audit.actor_id == fixture.owner.id
+    assert exhibit_audit.metadata_json == {
+        "slug": "audited-exhibit",
+        "title": "已审计展项",
+    }
+    assert source_audit.actor_id == fixture.owner.id
+    assert source_audit.metadata_json == {"title": valid_source_payload()["title"]}
+
+
 def _valid_four_mode_body(title: str, text: str) -> dict:
     return {
         mode: {"title": title, "body": f"{text}-{mode}", "suggested_questions": ["这是什么？"]}

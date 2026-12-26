@@ -294,7 +294,15 @@ def create_exhibit_draft(
     db.add(version)
     db.flush()
     exhibit.latest_version_id = version.id
-    _write_audit(db, organization_id, created_by, "exhibit", exhibit.id, "create_draft")
+    _write_audit(
+        db,
+        organization_id,
+        created_by,
+        "exhibit",
+        exhibit.id,
+        "create_draft",
+        {"slug": exhibit.slug, "title": exhibit.title},
+    )
     db.commit()
     return version
 
