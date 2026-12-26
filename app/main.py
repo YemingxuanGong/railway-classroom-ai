@@ -26,7 +26,8 @@ from app.documents import (
 from app.llm import ModelNotConfigured, ModelRequestError, create_model
 from app.platform.admin_catalog import router as admin_catalog_router
 from app.platform.admin_router import router as staff_auth_router
-from app.platform.bootstrap import run_migrations
+from app.platform.bootstrap import bootstrap_from_environment, run_migrations
+from app.platform.db import SessionLocal
 from app.qa import QAService
 from app.retrieval import RetrievalEngine, SearchResult
 from app.schemas import (
@@ -76,7 +77,11 @@ def load_demo_document(path: Path = DEMO_DOCUMENT_PATH) -> DemoDocument:
 async def lifespan(_: FastAPI):
     """部署环境配置数据库后，在服务启动前执行幂等迁移。"""
 
-    run_migrations(os.getenv("DATABASE_URL"))
+    database_url = os.getenv("DATABASE_URL")
+    run_migrations(database_url)
+    if database_url:
+        with SessionLocal() as session:
+            bootstrap_from_environment(session, os.environ)
     yield
 
 

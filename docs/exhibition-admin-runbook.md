@@ -12,6 +12,8 @@ python -m alembic upgrade head
 
 Render 的启动命令会先运行 `python -m app.platform.bootstrap`；设置 `DATABASE_URL` 后它会自动执行 `alembic upgrade head`，未设置时跳过，因此不影响本地静态启动。
 
+首次云端初始化可在 Render 临时设置 `BOOTSTRAP_OWNER_PASSWORD` 和 `BOOTSTRAP_EDITOR_PASSWORD`（均至少 10 个字符）。服务启动时会幂等创建 `hunan-demo` 机构以及 `owner@hunan-demo.local`、`editor@hunan-demo.local` 两个账号。看到部署 Live 并确认可以登录后，立即从 Render 删除这两个变量；数据库只保存 Argon2 密码哈希，不保存环境变量中的明文密码。
+
 ## 1.1 生产环境配置
 
 生产部署必须显式设置以下两个环境变量，并保存到平台密钥管理而不是代码仓库：
