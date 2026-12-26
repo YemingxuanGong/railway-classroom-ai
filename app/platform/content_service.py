@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.platform.models import (
     AuditLog,
+    ConflictGroup,
     ContentVersion,
     Exhibit,
     Membership,
@@ -114,18 +115,71 @@ def validate_sources_ready(db: Session, version: ContentVersion) -> None:
     if not version.sources:
         raise SourceReadinessError("发布内容至少需要一个资料来源")
     for source in version.sources:
-        fields = (
-            source.title,
-            source.publisher,
-            source.url,
-            source.published_on,
-            source.accessed_on,
-            source.rights_basis,
-        )
-        if any(not (value or "").strip() for value in fields):
-            raise SourceReadinessError("资料来源信息不完整，不能发布")
+        fields = {
+            "标题": source.title,
+            "发布机构": source.publisher,
+            "链接": source.url,
+            "发布日期": source.published_on,
+            "访问日期": source.accessed_on,
+            "权利依据": source.rights_basis,
+        }
+        for label, value in fields.items():
+            normalized = (value or "").strip()
+            if not normalized:
+                raise SourceReadinessError(f"资料来源{label}不能为空")
+            if label == "权利依据" and (
+                normalized in {"未知", "unknown"} or len(normalized) < 2
+            ):
+                raise SourceReadinessError("资料来源权利依据不明确，不能发布")
         if not source.url.startswith(("http://", "https://")):
-            raise SourceReadinessError("资料来源链接必须是 http 或 https")
+            raise SourceReadinessError("资料来源信息不完整，不能发布")
+
+
+def mark_conflicting_sources(
+    db: Session,
+    organization_id: str,
+    source_ids: list[str],
+    reviewer_id: str,
+    scope_note: str,
+) -> ConflictGroup:
+    _assert_role(db, organization_id, reviewer_id, {"owner", "reviewer"})
+    unique_ids = list(dict.fromkeys(source_ids))
+    if len(unique_ids) < 2:
+        raise ValueError("冲突组至少需要两个来源")
+
+    sources = (
+        db.query(SourceRecord)
+        .filter(
+            SourceRecord.organization_id == organization_id,
+            SourceRecord.id.in_(unique_ids),
+        )
+        .all()
+    )
+    if len(sources) != len(unique_ids):
+        raise ResourceNotFound("冲突组中存在不存在的资料来源")
+    for source in sources:
+        if source.review_state != "approved":
+            raise SourceReadinessError("只有审核通过的来源可以加入冲突组")
+
+    group = ConflictGroup(
+        organization_id=organization_id,
+        reviewer_id=reviewer_id,
+        scope_note=scope_note.strip(),
+        source_ids=unique_ids,
+    )
+    db.add(group)
+    db.flush()
+    _write_audit(
+        db,
+        organization_id,
+        reviewer_id,
+        "conflict_group",
+        group.id,
+        "create",
+        {"source_ids": unique_ids, "scope_note": group.scope_note},
+    )
+    db.commit()
+    return group
 
 
 def create_exhibit_draft(
