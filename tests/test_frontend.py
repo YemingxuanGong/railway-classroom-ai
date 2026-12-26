@@ -45,6 +45,7 @@ def test_page_contains_local_document_upload_controls() -> None:
     assert 'id="upload-form"' in page
     assert 'id="file-input"' in page
     assert 'id="uploaded-documents"' in page
+    assert "招聘专业" in page
 
 
 def test_indexeddb_storage_script_exposes_expected_operations() -> None:

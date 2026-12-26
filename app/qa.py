@@ -141,6 +141,12 @@ class QAService:
         if tags_in_answer != set(citation_ids):
             return self._unverified()
 
+        if any(result.passage.category == "招聘专业" for result in evidence):
+            answer += (
+                "\n\n注：以上仅为依据历年公开招聘公告整理的专业索引，"
+                "具体要求以当年官方原公告岗位表为准。"
+            )
+
         return QAResult(
             status="answered",
             answer=answer,

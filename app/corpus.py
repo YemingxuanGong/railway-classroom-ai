@@ -14,6 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CORPUS_DIR = PROJECT_ROOT / "data" / "corpus"
 MANIFEST_PATH = CORPUS_DIR / "manifest.json"
 SOURCES_PATH = PROJECT_ROOT / "data" / "sources.json"
+RECRUITMENT_PATH = PROJECT_ROOT / "data" / "recruitment" / "records.json"
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +97,7 @@ def load_corpus(
     corpus_dir: Path = CORPUS_DIR,
     manifest_path: Path = MANIFEST_PATH,
     sources_path: Path = SOURCES_PATH,
+    recruitment_path: Path = RECRUITMENT_PATH,
 ) -> Corpus:
     """加载资料清单、Markdown 正文和来源元数据。
 
@@ -137,6 +139,13 @@ def load_corpus(
                 source_ids=source_ids,
             )
         )
+
+    # 招聘公告使用独立的结构化文件，方便按年度持续追加而不改动科普文档。
+    from app.recruitment import load_recruitment
+
+    recruitment_passages, recruitment_sources = load_recruitment(recruitment_path)
+    passages.extend(recruitment_passages)
+    sources.update(recruitment_sources)
 
     if not passages:
         raise ValueError("知识库中没有可检索的资料")

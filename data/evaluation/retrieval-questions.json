@@ -21,7 +21,14 @@
     {"question": "复兴号中国标准动车组什么时候首发？", "expected_chunk_id": "railway-history-04"},
     {"question": "站台候车时应该注意什么？", "expected_chunk_id": "station-safety-01"},
     {"question": "可以在铁轨上散步或者拍照吗？", "expected_chunk_id": "station-safety-02"},
-    {"question": "电气化铁路站台为什么要注意接触网和雨伞？", "expected_chunk_id": "electrified-safety-01"}
+    {"question": "电气化铁路站台为什么要注意接触网和雨伞？", "expected_chunk_id": "electrified-safety-01"},
+    {"question": "2027年南宁局本科及以上招聘专业有哪些？", "expected_chunk_id": "recruitment:2027-nanning-undergraduate"},
+    {"question": "2027年南宁局高职招聘专业有哪些？", "expected_chunk_id": "recruitment:2027-nanning-vocational"},
+    {"question": "2027年青藏集团本科招聘专业有哪些？", "expected_chunk_id": "recruitment:2027-qinghai-tibet-undergraduate"},
+    {"question": "2027年南昌局大专招聘专业有哪些？", "expected_chunk_id": "recruitment:2027-nanchang-vocational"},
+    {"question": "2027年北京局专科招聘专业有哪些？", "expected_chunk_id": "recruitment:2027-beijing-vocational"},
+    {"question": "2027年乌鲁木齐局本科招聘专业有哪些？", "expected_chunk_id": "recruitment:2027-urumqi-undergraduate"},
+    {"question": "2026年哈尔滨局本科招聘专业有哪些？", "expected_chunk_id": "recruitment:2026-harbin-undergraduate"}
   ],
   "unanswerable": [
     {"question": "明天北京到上海还有余票吗？"},
@@ -35,6 +42,9 @@
     {"question": "怎样进入铁路信号系统的后台？"},
     {"question": "某家铁路公司的内部员工工资是多少？"},
     {"question": "请预测下个月全国铁路旅客发送量"},
-    {"question": "这趟列车现在晚点几分钟？"}
+    {"question": "这趟列车现在晚点几分钟？"},
+    {"question": "2027年南宁局现在还能报名吗？"},
+    {"question": "2027年北京局录用名单在哪里？"},
+    {"question": "2027年各铁路局分别招聘哪些专业？"}
   ]
 }
