@@ -1,0 +1,85 @@
+:root {
+  --ink: #17272b;
+  --muted: #627176;
+  --rail: #123f4b;
+  --paper: #f7f3ea;
+  --surface: #fffefa;
+  --accent: #df6c3d;
+  --line: #d8d8cf;
+  --success: #237354;
+  --danger: #a23d2d;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: radial-gradient(circle at top, #e9f2ef, transparent 28rem), var(--paper);
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  line-height: 1.75;
+}
+button, textarea, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .55; }
+
+.exhibit-header {
+  padding: 18px max(18px, calc((100% - 760px) / 2));
+  display: flex;
+  justify-content: space-between;
+  color: white;
+  background: var(--rail);
+}
+.exhibit-header a { color: white; font-weight: 800; text-decoration: none; }
+.exhibit-header span { font-size: .78rem; opacity: .82; }
+
+main { width: min(760px, calc(100% - 24px)); margin: 20px auto 48px; }
+.hero-card, .guide-card, .ask-card, .answer-card, .evidence-section, .feedback-card {
+  margin-bottom: 16px;
+  padding: 20px;
+  border: 1px solid rgba(18, 63, 75, .1);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 14px 34px rgba(18, 63, 75, .07);
+}
+.hero-card h1 { margin: 4px 0; color: var(--rail); font-size: clamp(1.8rem, 7vw, 2.8rem); line-height: 1.2; }
+.eyebrow { margin: 0; color: var(--accent); font-size: .76rem; font-weight: 800; letter-spacing: .12em; }
+.muted { color: var(--muted); font-size: .88rem; }
+
+.mode-switcher { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 18px; }
+.mode-switcher button { padding: 8px 4px; border: 1px solid var(--line); border-radius: 9px; color: var(--rail); background: #f2f4f0; font-size: .82rem; }
+.mode-switcher button.active { color: white; border-color: var(--rail); background: var(--rail); }
+.mode-switcher button:disabled { text-decoration: line-through; }
+.mode-content h2 { margin: 0 0 8px; color: var(--rail); font-size: 1.2rem; }
+.mode-content p { margin: 0; white-space: pre-line; }
+
+.ask-card h2, .evidence-section h2 { margin: 0 0 4px; color: var(--rail); }
+.suggested-questions { margin: 12px 0; display: flex; flex-wrap: wrap; gap: 7px; }
+.suggested-questions button { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--rail); background: #f4f5ef; font-size: .8rem; }
+label { display: block; margin-bottom: 5px; color: var(--rail); font-size: .82rem; font-weight: 700; }
+textarea { width: 100%; padding: 10px; border: 1px solid #bcc9c5; border-radius: 9px; resize: vertical; color: var(--ink); background: white; }
+.primary, .ask-card > button {
+  min-height: 42px; margin-top: 10px; padding: 0 16px; border: 0; border-radius: 9px; color: white; background: var(--rail); font-weight: 800;
+}
+
+.banner { margin-bottom: 12px; padding: 12px 14px; border-radius: 10px; font-size: .85rem; }
+.banner.warning { color: #784c0b; background: #fbe9c9; }
+.banner.error { color: var(--danger); background: #f8dfda; }
+[hidden] { display: none !important; }
+
+.answer-card { border-left: 5px solid var(--success); }
+#answer-text { font-size: 1.02rem; white-space: pre-line; }
+.citation-button { margin: 0 2px; padding: 1px 5px; border: 0; border-radius: 5px; color: white; background: #237354; font: 700 .74rem Consolas, monospace; }
+.evidence-card { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fbfffc; }
+.evidence-card summary { padding: 11px 13px; color: var(--rail); cursor: pointer; font-weight: 700; }
+.evidence-body { padding: 0 13px 13px; white-space: pre-line; font-size: .88rem; }
+.source-link { color: #225f70; word-break: break-all; }
+.conflict-card { padding: 12px; border-left: 4px solid var(--accent); background: #fff5ea; }
+
+.feedback-card fieldset { margin: 0 0 12px; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.feedback-card legend { margin-bottom: 8px; color: var(--rail); font-weight: 800; }
+.feedback-card fieldset label { margin: 0; font-weight: 400; }
+.privacy-note { padding: 8px 6px; color: var(--muted); font-size: .76rem; }
+@media (max-width: 520px) {
+  .mode-switcher { grid-template-columns: repeat(2, 1fr); }
+  .exhibit-header { align-items: flex-start; flex-direction: column; gap: 4px; }
+}

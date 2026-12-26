@@ -28,6 +28,7 @@ from app.platform.admin_catalog import router as admin_catalog_router
 from app.platform.admin_router import router as staff_auth_router
 from app.platform.bootstrap import bootstrap_from_environment, run_migrations
 from app.platform.db import SessionLocal
+from app.platform.public_router import router as public_router
 from app.qa import QAService
 from app.retrieval import RetrievalEngine, SearchResult
 from app.schemas import (
@@ -94,6 +95,7 @@ app = FastAPI(
 
 app.include_router(staff_auth_router)
 app.include_router(admin_catalog_router)
+app.include_router(public_router)
 
 
 @lru_cache(maxsize=1)
