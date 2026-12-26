@@ -28,9 +28,22 @@ function textNode(tag, text, className = "") {
 }
 
 function showLoadError(message) {
+  exhibit = null;
   elements.loadError.hidden = false;
   elements.loadErrorText.textContent = message;
   elements.ask.disabled = true;
+}
+
+function readCachedExhibit() {
+  const cached = localStorage.getItem(cacheKey);
+  if (!cached) return null;
+  try {
+    const parsed = JSON.parse(cached);
+    return parsed?.exhibit && parsed?.modes ? parsed : null;
+  } catch {
+    localStorage.removeItem(cacheKey);
+    return null;
+  }
 }
 
 function renderExhibit(data) {
@@ -201,14 +214,20 @@ async function loadExhibit() {
   elements.loadError.hidden = true;
   try {
     const response = await fetch(`/api/public/exhibits/${encodeURIComponent(orgSlug)}/${encodeURIComponent(exhibitSlug)}`);
+    if (response.status === 404) {
+      localStorage.removeItem(cacheKey);
+      showLoadError("该展项尚未发布、已撤回或不存在。");
+      return;
+    }
     if (!response.ok) throw new Error("该展项尚未发布或不存在。");
     const data = await response.json();
     localStorage.setItem(cacheKey, JSON.stringify(data));
     renderExhibit(data);
   } catch (error) {
-    const cached = localStorage.getItem(cacheKey);
+    const networkFailure = !navigator.onLine || error instanceof TypeError;
+    const cached = networkFailure ? readCachedExhibit() : null;
     if (cached) {
-      renderExhibit(JSON.parse(cached));
+      renderExhibit(cached);
       elements.offline.hidden = false;
       elements.ask.disabled = true;
     } else {
@@ -226,7 +245,7 @@ window.addEventListener("offline", () => {
 });
 window.addEventListener("online", () => {
   elements.offline.hidden = true;
-  elements.ask.disabled = false;
+  elements.ask.disabled = !exhibit;
 });
 elements.feedback.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -235,17 +254,22 @@ elements.feedback.addEventListener("submit", async (event) => {
     elements.feedbackStatus.textContent = "请选择反馈类型。";
     return;
   }
-  const response = await fetch("/api/public/feedback", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      answer_id: currentAnswerId,
-      feedback_type: feedbackType,
-      comment: $("#feedback-comment").value,
-    }),
-  });
-  elements.feedbackStatus.textContent = response.ok ? "感谢反馈，已匿名提交。" : "反馈提交失败，请稍后重试。";
-  if (response.ok) elements.feedback.hidden = true;
+  try {
+    const response = await fetch("/api/public/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        answer_id: currentAnswerId,
+        feedback_type: feedbackType,
+        comment: $("#feedback-comment").value,
+      }),
+    });
+    if (!response.ok) throw new Error("反馈提交失败");
+    elements.feedbackStatus.textContent = "感谢反馈，已匿名提交。";
+    elements.feedback.hidden = true;
+  } catch {
+    elements.feedbackStatus.textContent = "反馈提交失败，请检查网络后重试。";
+  }
 });
 
 loadExhibit();

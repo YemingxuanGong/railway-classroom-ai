@@ -131,3 +131,29 @@ def test_invalid_feedback_target_returns_404(public_api):
         json={"answer_id": "missing", "feedback_type": "helpful"},
     )
     assert response.status_code == 404
+
+
+def test_feedback_endpoint_is_rate_limited(public_api, monkeypatch):
+    import app.platform.quota as quota_module
+
+    client, _, db = public_api
+    monkeypatch.setattr(quota_module, "MAX_FEEDBACK_PER_MINUTE", 1)
+    fixture = seed_org_roles(db, slug="demo")
+    publish_valid_version(db, fixture)
+    answer = client.post(
+        "/api/public/ask",
+        json={
+            "org_slug": fixture.org.slug,
+            "exhibit_slug": fixture.exhibit.slug,
+            "mode": "public",
+            "question": "public 讲解正文是什么？",
+        },
+    ).json()
+    body = {
+        "answer_id": answer["answer_id"],
+        "feedback_type": "helpful",
+        "comment": "",
+    }
+
+    assert client.post("/api/public/feedback", json=body).status_code == 200
+    assert client.post("/api/public/feedback", json=body).status_code == 429

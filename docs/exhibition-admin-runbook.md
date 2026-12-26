@@ -14,7 +14,7 @@ Render 的启动命令会先运行 `python -m app.platform.bootstrap`；设置 `
 
 首次云端初始化可在 Render 临时设置 `BOOTSTRAP_OWNER_PASSWORD` 和 `BOOTSTRAP_EDITOR_PASSWORD`（均至少 10 个字符）。服务启动时会幂等创建 `hunan-demo` 机构以及 `owner@hunan-demo.local`、`editor@hunan-demo.local` 两个账号。看到部署 Live 并确认可以登录后，立即从 Render 删除这两个变量；数据库只保存 Argon2 密码哈希，不保存环境变量中的明文密码。
 
-公开问答限流要求设置随机且保密的 `ANONYMOUS_IDENTITY_SECRET`，它只用于生成按日轮换的 HMAC 访客标识，不保存原始 IP。`PLATFORM_MONTHLY_BUDGET_CENTS` 是全平台每月 AI 调用预算；当前每次调用按 10 分估算，达到上限后所有机构停止模型调用但仍可阅读原文。生产可用额度必须在合同和实际模型计费基础上调整。
+公开问答限流要求设置随机且保密的 `ANONYMOUS_IDENTITY_SECRET`，它只用于生成按日轮换的 HMAC 访客标识，不保存原始 IP。`PLATFORM_MONTHLY_BUDGET_CENTS` 是全平台每月 AI 调用预算；当前每次调用按 10 分估算，达到上限后所有机构停止模型调用但仍可阅读原文。生产可用额度必须在合同和实际模型计费基础上调整。部署在 Render 这类可信反向代理后设置 `TRUST_PROXY_HEADERS=true`，使其从 `X-Forwarded-For` 取首位有效 IP；本地或未知代理环境必须保持 `false`，避免客户端伪造请求头绕过限流。
 
 ## 1.1 生产环境配置
 

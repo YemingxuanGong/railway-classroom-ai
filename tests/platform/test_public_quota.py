@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from threading import Barrier, Lock
 
 import pytest
+from starlette.requests import Request
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import sessionmaker
 
@@ -110,6 +111,67 @@ def test_retrieval_minute_limit_is_enforced(identity_secret, db_session):
         check_public_rate(db_session, identity, "retrieval", now=base)
 
 
+def test_ai_and_retrieval_minute_buckets_do_not_collide(identity_secret, db_session, monkeypatch):
+    import app.platform.quota as quota_module
+
+    monkeypatch.setattr(quota_module, "MAX_AI_PER_MINUTE", 1)
+    base = datetime(2026, 12, 27, 10, 0, tzinfo=timezone.utc)
+    identity = PublicIdentity.from_parts("192.0.2.30", "pytest-agent", now=base)
+
+    for _ in range(30):
+        check_public_rate(db_session, identity, "retrieval", now=base)
+    check_public_rate(db_session, identity, "ai", now=base)
+
+
+def test_feedback_minute_limit_is_enforced(identity_secret, db_session, monkeypatch):
+    import app.platform.quota as quota_module
+
+    monkeypatch.setattr(quota_module, "MAX_FEEDBACK_PER_MINUTE", 2)
+    base = datetime(2026, 12, 27, 10, 0, tzinfo=timezone.utc)
+    identity = PublicIdentity.from_parts("192.0.2.31", "pytest-agent", now=base)
+
+    check_public_rate(db_session, identity, "feedback", now=base)
+    check_public_rate(db_session, identity, "feedback", now=base)
+    with pytest.raises(QuotaExceeded):
+        check_public_rate(db_session, identity, "feedback", now=base)
+
+
+def _request(host: str, forwarded_for: str | None = None):
+    headers = [(b"user-agent", b"pytest-agent")]
+    if forwarded_for is not None:
+        headers.append((b"x-forwarded-for", forwarded_for.encode()))
+    return Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": headers,
+            "client": (host, 12345),
+        }
+    )
+
+
+def test_forwarded_header_is_ignored_unless_proxy_mode_is_enabled(
+    identity_secret, monkeypatch
+):
+    monkeypatch.delenv("TRUST_PROXY_HEADERS", raising=False)
+    direct = PublicIdentity.from_parts("10.0.0.5", "pytest-agent")
+    spoofed = PublicIdentity.from_request(_request("10.0.0.5", "203.0.113.9"))
+    assert spoofed == direct
+
+
+def test_forwarded_header_uses_first_valid_ip_in_trusted_proxy_mode(
+    identity_secret, monkeypatch
+):
+    monkeypatch.setenv("TRUST_PROXY_HEADERS", "true")
+    trusted = PublicIdentity.from_parts("203.0.113.9", "pytest-agent")
+    assert PublicIdentity.from_request(
+        _request("10.0.0.5", "203.0.113.9, 10.0.0.2")
+    ) == trusted
+    # Invalid forwarded values fall back to the direct socket address.
+    assert PublicIdentity.from_request(_request("10.0.0.5", "not-an-ip")) == PublicIdentity.from_parts(
+        "10.0.0.5", "pytest-agent"
+    )
 def test_org_daily_ai_quota_is_enforced_and_released(db_session):
     org = make_org(db_session, daily=2)
 

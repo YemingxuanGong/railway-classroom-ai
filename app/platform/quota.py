@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -27,6 +28,7 @@ AI_CALL_BUDGET_CENTS = 10
 MAX_AI_PER_DAY = 5
 MAX_AI_PER_MINUTE = 5
 MAX_RETRIEVAL_PER_MINUTE = 30
+MAX_FEEDBACK_PER_MINUTE = 10
 ALLOWED_LICENSE_STATUSES = frozenset({"active", "pilot"})
 
 
@@ -74,6 +76,17 @@ class PublicIdentity:
     @staticmethod
     def from_request(request: Request) -> str:
         client_host = request.client.host if request.client else "unknown"
+        trust_proxy = os.getenv("TRUST_PROXY_HEADERS", "").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+        if trust_proxy:
+            forwarded = request.headers.get("x-forwarded-for", "").split(",", 1)[0].strip()
+            try:
+                client_host = str(ipaddress.ip_address(forwarded))
+            except ValueError:
+                pass
         user_agent = request.headers.get("user-agent", "")
         return PublicIdentity.from_parts(client_host, user_agent)
 
@@ -113,6 +126,16 @@ def _insert_or_bump(db: Session, table, values: dict, bump_column: str, conflict
     db.execute(statement)
 
 
+def _throttle_key(
+    identity: str,
+    action: str,
+    window_kind: str,
+    window_start: datetime,
+) -> str:
+    material = f"{identity}|{action}|{window_kind}|{window_start.isoformat()}"
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
 def _increment_anonymous(db: Session, identity: str, window_start: datetime) -> int:
     _insert_or_bump(
         db,
@@ -139,14 +162,26 @@ def check_public_rate(
     try:
         if action == "ai":
             minute_start = current.replace(second=0, microsecond=0)
-            if _increment_anonymous(db, identity, minute_start) > MAX_AI_PER_MINUTE:
+            if _increment_anonymous(
+                db, _throttle_key(identity, action, "minute", minute_start), minute_start
+            ) > MAX_AI_PER_MINUTE:
                 raise QuotaExceeded
             day_start = current.replace(hour=0, minute=0, second=0, microsecond=0)
-            if _increment_anonymous(db, identity, day_start) > MAX_AI_PER_DAY:
+            if _increment_anonymous(
+                db, _throttle_key(identity, action, "day", day_start), day_start
+            ) > MAX_AI_PER_DAY:
                 raise QuotaExceeded
         elif action == "retrieval":
             minute_start = current.replace(second=0, microsecond=0)
-            if _increment_anonymous(db, identity, minute_start) > MAX_RETRIEVAL_PER_MINUTE:
+            if _increment_anonymous(
+                db, _throttle_key(identity, action, "minute", minute_start), minute_start
+            ) > MAX_RETRIEVAL_PER_MINUTE:
+                raise QuotaExceeded
+        elif action == "feedback":
+            minute_start = current.replace(second=0, microsecond=0)
+            if _increment_anonymous(
+                db, _throttle_key(identity, action, "minute", minute_start), minute_start
+            ) > MAX_FEEDBACK_PER_MINUTE:
                 raise QuotaExceeded
         else:
             raise ValueError(f"未知公开操作类型：{action}")

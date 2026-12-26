@@ -237,8 +237,10 @@ def ask_public_exhibit(
 @router.post("/api/public/feedback", response_model=PublicFeedbackResponse)
 def submit_public_feedback(
     payload: PublicFeedbackRequest,
+    request: Request,
     db: Session = Depends(get_session),
 ) -> PublicFeedbackResponse:
+    _check_rate(request, db, "feedback")
     try:
         create_feedback(
             db,
