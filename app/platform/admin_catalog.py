@@ -63,6 +63,7 @@ class VersionOut(BaseModel):
     version_number: int
     state: str
     body_json: dict
+    contains_ai_draft: bool
 
 
 def _exhibition_out(exhibition: Exhibition) -> ExhibitionCatalogOut:
@@ -102,6 +103,7 @@ def _version_out(version: ContentVersion) -> VersionOut:
         version_number=version.version_number,
         state=version.state,
         body_json=version.body_json or {},
+        contains_ai_draft=version.contains_ai_draft,
     )
 
 

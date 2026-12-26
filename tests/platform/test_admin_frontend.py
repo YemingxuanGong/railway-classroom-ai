@@ -23,3 +23,37 @@ def test_admin_assets_are_served_and_contain_no_secret_names():
     assert script.status_code == 200
     assert "DeepSeek" not in script.text
     assert "LLM_API_KEY" not in script.text
+
+
+def test_admin_page_uses_catalog_selectors_instead_of_manual_ids():
+    client = TestClient(app)
+    page = client.get("/admin").text
+
+    for selector_id in (
+        'id="exhibition-create-form"',
+        'id="exhibition-select"',
+        'id="zone-create-form"',
+        'id="zone-select"',
+        'id="exhibit-select"',
+        'id="version-select"',
+        'id="source-options"',
+    ):
+        assert selector_id in page
+
+    assert 'id="zone-id"' not in page
+    assert 'id="version-id"' not in page
+    assert 'id="review-version-id"' not in page
+    assert 'id="source-ids"' not in page
+
+
+def test_admin_script_uses_catalog_endpoints_and_source_checkboxes():
+    client = TestClient(app)
+    script = client.get("/admin.js").text
+
+    assert "/exhibitions" in script
+    assert "/zones" in script
+    assert "/exhibits" in script
+    assert "/versions/" in script
+    assert "data-source-option" in script
+    assert "selectedVersionId" in script
+    assert "source-ids" not in script

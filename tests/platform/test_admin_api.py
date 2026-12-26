@@ -307,6 +307,7 @@ def test_empty_org_can_create_catalog_and_publish_through_admin_api(
     assert exhibits[0]["id"] == exhibit_id
     assert versions[0]["id"] == version_id
     assert detail["body_json"]["public"]["body"].startswith("公开讲解正文")
+    assert detail["contains_ai_draft"] is False
 
 
 def test_catalog_creation_is_role_protected_and_cross_org_hidden(
