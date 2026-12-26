@@ -1,6 +1,9 @@
 from datetime import timedelta
+from concurrent.futures import ThreadPoolExecutor
+import threading
 
 import pytest
+from sqlalchemy.orm import sessionmaker
 
 from app.platform.feedback_service import (
     FeedbackTargetNotFound,
@@ -16,6 +19,7 @@ from app.platform.models import (
     utcnow,
 )
 from app.platform.public_models import AnswerRecord, Feedback, UsageCounter
+from app.platform.db import Base, create_database_engine
 
 
 def _answer_fixture(db, *, expired=False, slug="demo"):
@@ -149,3 +153,52 @@ def test_feedback_does_not_change_published_content_version(db_session):
     assert version.body_json == before
     assert version.state == "published"
     assert db_session.query(Feedback).count() == 1
+
+
+def test_concurrent_first_feedbacks_use_atomic_daily_counter(tmp_path):
+    engine = create_database_engine(f"sqlite+pysqlite:///{tmp_path / 'feedback.db'}")
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine, expire_on_commit=False)
+    with Session() as setup:
+        organization, _, _, answer = _answer_fixture(setup, slug="concurrent")
+        setup.add(
+            UsageCounter(
+                organization_id=organization.id,
+                usage_date=utcnow().date().isoformat(),
+                ai_calls=0,
+                retrieval_calls=0,
+                no_result_count=0,
+                feedback_count=0,
+            )
+        )
+        setup.commit()
+        answer_id = answer.id
+        organization_id = organization.id
+
+    barrier = threading.Barrier(2)
+
+    def submit(index: int) -> str:
+        with Session() as session:
+            barrier.wait(timeout=5)
+            feedback = create_feedback(
+                session,
+                answer_id,
+                "helpful",
+                f"并发反馈 {index}",
+            )
+            return feedback.id
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        feedback_ids = list(executor.map(submit, (1, 2)))
+
+    with Session() as verification:
+        feedback_rows = verification.query(Feedback).filter_by(
+            organization_id=organization_id
+        ).all()
+        counter = verification.query(UsageCounter).filter_by(
+            organization_id=organization_id
+        ).one()
+
+    assert len(set(feedback_ids)) == 2
+    assert len(feedback_rows) == 2
+    assert counter.feedback_count == 2

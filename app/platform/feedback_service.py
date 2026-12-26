@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from datetime import timedelta, timezone
+from uuid import uuid4
 
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.platform.models import utcnow
@@ -27,22 +30,29 @@ def _as_aware(value):
 
 def _increment_feedback_counter(db: Session, organization_id: str) -> None:
     usage_date = utcnow().date().isoformat()
-    counter = (
-        db.query(UsageCounter)
-        .filter_by(organization_id=organization_id, usage_date=usage_date)
-        .one_or_none()
-    )
-    if counter is None:
-        counter = UsageCounter(
-            organization_id=organization_id,
-            usage_date=usage_date,
-            ai_calls=0,
-            retrieval_calls=0,
-            no_result_count=0,
-            feedback_count=0,
+    values = {
+        "id": str(uuid4()),
+        "organization_id": organization_id,
+        "usage_date": usage_date,
+        "ai_calls": 0,
+        "retrieval_calls": 0,
+        "no_result_count": 0,
+        "feedback_count": 1,
+    }
+    dialect_name = db.get_bind().dialect.name
+    if dialect_name == "postgresql":
+        statement = postgresql_insert(UsageCounter).values(**values)
+    elif dialect_name == "sqlite":
+        statement = sqlite_insert(UsageCounter).values(**values)
+    else:
+        raise RuntimeError(f"不支持的使用量数据库方言：{dialect_name}")
+
+    db.execute(
+        statement.on_conflict_do_update(
+            index_elements=[UsageCounter.organization_id, UsageCounter.usage_date],
+            set_={"feedback_count": UsageCounter.feedback_count + 1},
         )
-        db.add(counter)
-    counter.feedback_count += 1
+    )
 
 
 def create_feedback(
