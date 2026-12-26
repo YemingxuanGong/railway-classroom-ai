@@ -119,6 +119,18 @@ class UsageCounter(Base):
     feedback_count: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class MonthlyUsageCounter(Base):
+    __tablename__ = "monthly_usage_counters"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "usage_month", name="uq_monthly_usage_org_month"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    usage_month: Mapped[str] = mapped_column(String(7))
+    ai_calls: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class AnonymousThrottle(Base):
     __tablename__ = "anonymous_throttles"
     __table_args__ = (
