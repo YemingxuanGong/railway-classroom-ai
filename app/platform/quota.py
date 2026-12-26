@@ -82,7 +82,23 @@ class PublicIdentity:
             "yes",
         }
         if trust_proxy:
-            forwarded = request.headers.get("x-forwarded-for", "").split(",", 1)[0].strip()
+            raw_hops = os.getenv("TRUST_PROXY_HOPS", "1").strip()
+            try:
+                trusted_hops = int(raw_hops)
+                if trusted_hops < 1 or trusted_hops > 10:
+                    raise ValueError
+            except ValueError:
+                trusted_hops = 1
+            forwarded_chain = [
+                value.strip()
+                for value in request.headers.get("x-forwarded-for", "").split(",")
+                if value.strip()
+            ]
+            forwarded = (
+                forwarded_chain[-trusted_hops]
+                if len(forwarded_chain) >= trusted_hops
+                else ""
+            )
             try:
                 client_host = str(ipaddress.ip_address(forwarded))
             except ValueError:

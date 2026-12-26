@@ -124,6 +124,11 @@ def exhibit_script() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "exhibit.js", media_type="text/javascript")
 
 
+@router.get("/exhibit-cache.js", include_in_schema=False)
+def exhibit_cache_script() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "exhibit-cache.js", media_type="text/javascript")
+
+
 @router.get(
     "/api/public/exhibits/{org_slug}/{exhibit_slug}",
     response_model=PublicExhibitResponse,

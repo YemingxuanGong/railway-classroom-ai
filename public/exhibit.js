@@ -34,18 +34,6 @@ function showLoadError(message) {
   elements.ask.disabled = true;
 }
 
-function readCachedExhibit() {
-  const cached = localStorage.getItem(cacheKey);
-  if (!cached) return null;
-  try {
-    const parsed = JSON.parse(cached);
-    return parsed?.exhibit && parsed?.modes ? parsed : null;
-  } catch {
-    localStorage.removeItem(cacheKey);
-    return null;
-  }
-}
-
 function renderExhibit(data) {
   exhibit = data;
   elements.title.textContent = data.exhibit.title;
@@ -215,7 +203,13 @@ async function loadExhibit() {
   try {
     const response = await fetch(`/api/public/exhibits/${encodeURIComponent(orgSlug)}/${encodeURIComponent(exhibitSlug)}`);
     if (response.status === 404) {
-      localStorage.removeItem(cacheKey);
+      ExhibitCache.classifyLoadFailure({
+        responseStatus: 404,
+        online: navigator.onLine,
+        networkFailure: false,
+        storage: localStorage,
+        cacheKey,
+      });
       showLoadError("该展项尚未发布、已撤回或不存在。");
       return;
     }
@@ -225,9 +219,15 @@ async function loadExhibit() {
     renderExhibit(data);
   } catch (error) {
     const networkFailure = !navigator.onLine || error instanceof TypeError;
-    const cached = networkFailure ? readCachedExhibit() : null;
-    if (cached) {
-      renderExhibit(cached);
+    const decision = ExhibitCache.classifyLoadFailure({
+      responseStatus: null,
+      online: navigator.onLine,
+      networkFailure,
+      storage: localStorage,
+      cacheKey,
+    });
+    if (decision.kind === "cached") {
+      renderExhibit(decision.data);
       elements.offline.hidden = false;
       elements.ask.disabled = true;
     } else {

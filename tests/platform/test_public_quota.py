@@ -160,13 +160,23 @@ def test_forwarded_header_is_ignored_unless_proxy_mode_is_enabled(
     assert spoofed == direct
 
 
-def test_forwarded_header_uses_first_valid_ip_in_trusted_proxy_mode(
+def test_forwarded_header_uses_rightmost_trusted_hop_and_ignores_spoofed_prefix(
     identity_secret, monkeypatch
 ):
     monkeypatch.setenv("TRUST_PROXY_HEADERS", "true")
+    monkeypatch.setenv("TRUST_PROXY_HOPS", "1")
     trusted = PublicIdentity.from_parts("203.0.113.9", "pytest-agent")
+    first_spoof = PublicIdentity.from_request(
+        _request("10.0.0.5", "198.51.100.77, 203.0.113.9")
+    )
+    second_spoof = PublicIdentity.from_request(
+        _request("10.0.0.5", "192.0.2.99, 203.0.113.9")
+    )
+    assert first_spoof == trusted
+    assert second_spoof == trusted
+    monkeypatch.setenv("TRUST_PROXY_HOPS", "2")
     assert PublicIdentity.from_request(
-        _request("10.0.0.5", "203.0.113.9, 10.0.0.2")
+        _request("10.0.0.5", "198.51.100.77, 203.0.113.9, 10.0.0.2")
     ) == trusted
     # Invalid forwarded values fall back to the direct socket address.
     assert PublicIdentity.from_request(_request("10.0.0.5", "not-an-ip")) == PublicIdentity.from_parts(

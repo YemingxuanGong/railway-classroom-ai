@@ -39,7 +39,7 @@ def test_public_exhibit_script_uses_safe_text_and_offline_cache() -> None:
     assert "textContent" in script
     assert "innerHTML" not in script
     assert "response.status === 404" in script
-    assert "localStorage.removeItem(cacheKey)" in script
+    assert "ExhibitCache.classifyLoadFailure" in script
     assert "MAX_FEEDBACK_PER_MINUTE" not in script
     assert 'feedbackStatus.textContent = "反馈提交失败' in script
 
@@ -47,3 +47,4 @@ def test_public_exhibit_script_uses_safe_text_and_offline_cache() -> None:
 def test_public_exhibit_assets_are_served() -> None:
     assert client.get("/exhibit.css").status_code == 200
     assert client.get("/exhibit.js").status_code == 200
+    assert client.get("/exhibit-cache.js").status_code == 200
