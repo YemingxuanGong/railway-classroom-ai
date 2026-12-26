@@ -10,6 +10,8 @@ python -m alembic upgrade head
 
 如果本地没有 `DATABASE_URL`，默认使用 SQLite 文件 `data/platform.db`。生产环境必须设置 PostgreSQL 连接字符串。
 
+Render 的启动命令会先运行 `python -m app.platform.bootstrap`；设置 `DATABASE_URL` 后它会自动执行 `alembic upgrade head`，未设置时跳过，因此不影响本地静态启动。
+
 ## 1.1 生产环境配置
 
 生产部署必须显式设置以下两个环境变量，并保存到平台密钥管理而不是代码仓库：
