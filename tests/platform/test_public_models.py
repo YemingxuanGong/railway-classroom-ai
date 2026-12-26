@@ -261,3 +261,108 @@ def test_feedback_rejects_answer_from_different_organization(db_session):
 
     with pytest.raises(IntegrityError):
         db_session.commit()
+
+
+def test_answer_rejects_exhibit_and_version_from_same_org_but_different_exhibit(db_session):
+    organization, exhibit_a, _version_a = _seed_exhibit_tree(db_session)
+    exhibition = db_session.query(Exhibition).filter_by(organization_id=organization.id).one()
+    zone_b = Zone(
+        organization_id=organization.id,
+        exhibition_id=exhibition.id,
+        slug="zone-b",
+        title="测试展区 B",
+    )
+    db_session.add(zone_b)
+    db_session.flush()
+    exhibit_b = Exhibit(organization_id=organization.id, zone_id=zone_b.id, slug="exhibit-b", title="测试展项 B")
+    db_session.add(exhibit_b)
+    db_session.flush()
+    version_b = ContentVersion(
+        organization_id=organization.id,
+        exhibit_id=exhibit_b.id,
+        version_number=1,
+        state="published",
+        body_json={"public": {"title": "讲解 B", "body": "正文 B", "suggested_questions": []}},
+        contains_ai_draft=False,
+        created_by="user-1",
+    )
+    db_session.add(version_b)
+    db_session.commit()
+
+    answer = AnswerRecord(
+        organization_id=organization.id,
+        exhibit_id=exhibit_a.id,
+        content_version_id=version_b.id,
+        mode="public",
+        retrieval_scope="exhibit",
+        status="answered",
+        question_json={"text": "问题"},
+        answer_json={"text": "答案"},
+        evidence_json=[],
+        model_id="deepseek-flash",
+        prompt_version="v1",
+        expires_at=utcnow() + timedelta(hours=24),
+    )
+    db_session.add(answer)
+
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+
+
+def test_feedback_rejects_mismatched_exhibit_or_version_from_answer(db_session):
+    organization, exhibit_a, version_a = _seed_exhibit_tree(db_session)
+    answer = AnswerRecord(
+        organization_id=organization.id,
+        exhibit_id=exhibit_a.id,
+        content_version_id=version_a.id,
+        mode="public",
+        retrieval_scope="exhibit",
+        status="answered",
+        question_json={"text": "问题"},
+        answer_json={"text": "答案"},
+        evidence_json=[],
+        model_id="deepseek-flash",
+        prompt_version="v1",
+        expires_at=utcnow() + timedelta(hours=24),
+    )
+    db_session.add(answer)
+    db_session.flush()
+
+    exhibition = db_session.query(Exhibition).filter_by(organization_id=organization.id).one()
+    zone_b = Zone(
+        organization_id=organization.id,
+        exhibition_id=exhibition.id,
+        slug="zone-c",
+        title="测试展区 C",
+    )
+    db_session.add(zone_b)
+    db_session.flush()
+    exhibit_b = Exhibit(organization_id=organization.id, zone_id=zone_b.id, slug="exhibit-c", title="测试展项 C")
+    db_session.add(exhibit_b)
+    db_session.flush()
+    version_b = ContentVersion(
+        organization_id=organization.id,
+        exhibit_id=exhibit_b.id,
+        version_number=1,
+        state="published",
+        body_json={"public": {"title": "讲解 C", "body": "正文 C", "suggested_questions": []}},
+        contains_ai_draft=False,
+        created_by="user-1",
+    )
+    db_session.add(version_b)
+    db_session.commit()
+
+    feedback = Feedback(
+        answer_id=answer.id,
+        organization_id=organization.id,
+        exhibit_id=exhibit_b.id,
+        content_version_id=version_b.id,
+        feedback_type="helpful",
+        comment="",
+        process_status="open",
+        expires_at=utcnow() + timedelta(days=90),
+    )
+    db_session.add(feedback)
+
+    with pytest.raises(IntegrityError):
+        db_session.commit()

@@ -157,6 +157,12 @@ class ContentVersion(Base):
     __table_args__ = (
         UniqueConstraint("exhibit_id", "version_number", name="uq_content_version_exhibit_number"),
         UniqueConstraint("organization_id", "id", name="uq_content_version_org_id"),
+        UniqueConstraint(
+            "organization_id",
+            "exhibit_id",
+            "id",
+            name="uq_content_version_org_exhibit_id",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))

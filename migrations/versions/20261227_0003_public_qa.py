@@ -21,6 +21,12 @@ def upgrade() -> None:
     """Upgrade schema."""
     op.create_index('uq_exhibit_org_id', 'exhibits', ['organization_id', 'id'], unique=True)
     op.create_index('uq_content_version_org_id', 'content_versions', ['organization_id', 'id'], unique=True)
+    op.create_index(
+        'uq_content_version_org_exhibit_id',
+        'content_versions',
+        ['organization_id', 'exhibit_id', 'id'],
+        unique=True,
+    )
 
     op.create_table(
         'anonymous_throttles',
@@ -62,8 +68,24 @@ def upgrade() -> None:
             ['content_versions.organization_id', 'content_versions.id'],
             name='fk_answer_record_same_org_version',
         ),
+        sa.ForeignKeyConstraint(
+            ['organization_id', 'exhibit_id', 'content_version_id'],
+            [
+                'content_versions.organization_id',
+                'content_versions.exhibit_id',
+                'content_versions.id',
+            ],
+            name='fk_answer_record_same_exhibit_version',
+        ),
         sa.PrimaryKeyConstraint('id'),
         sa.UniqueConstraint('organization_id', 'id', name='uq_answer_record_org_id'),
+        sa.UniqueConstraint(
+            'organization_id',
+            'exhibit_id',
+            'content_version_id',
+            'id',
+            name='uq_answer_record_full_key',
+        ),
     )
     op.create_index(op.f('ix_answer_records_content_version_id'), 'answer_records', ['content_version_id'], unique=False)
     op.create_index(op.f('ix_answer_records_exhibit_id'), 'answer_records', ['exhibit_id'], unique=False)
@@ -99,6 +121,17 @@ def upgrade() -> None:
             ['organization_id', 'answer_id'],
             ['answer_records.organization_id', 'answer_records.id'],
             name='fk_feedback_same_org_answer',
+            ondelete='CASCADE',
+        ),
+        sa.ForeignKeyConstraint(
+            ['organization_id', 'exhibit_id', 'content_version_id', 'answer_id'],
+            [
+                'answer_records.organization_id',
+                'answer_records.exhibit_id',
+                'answer_records.content_version_id',
+                'answer_records.id',
+            ],
+            name='fk_feedback_answer_full_key',
             ondelete='CASCADE',
         ),
         sa.PrimaryKeyConstraint('id'),
@@ -139,5 +172,6 @@ def downgrade() -> None:
     op.drop_table('answer_records')
     op.drop_index(op.f('ix_anonymous_throttles_key_hash'), table_name='anonymous_throttles')
     op.drop_table('anonymous_throttles')
+    op.drop_index('uq_content_version_org_exhibit_id', table_name='content_versions')
     op.drop_index('uq_content_version_org_id', table_name='content_versions')
     op.drop_index('uq_exhibit_org_id', table_name='exhibits')

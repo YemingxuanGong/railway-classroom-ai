@@ -25,7 +25,23 @@ class AnswerRecord(Base):
             ["content_versions.organization_id", "content_versions.id"],
             name="fk_answer_record_same_org_version",
         ),
+        ForeignKeyConstraint(
+            ["organization_id", "exhibit_id", "content_version_id"],
+            [
+                "content_versions.organization_id",
+                "content_versions.exhibit_id",
+                "content_versions.id",
+            ],
+            name="fk_answer_record_same_exhibit_version",
+        ),
         UniqueConstraint("organization_id", "id", name="uq_answer_record_org_id"),
+        UniqueConstraint(
+            "organization_id",
+            "exhibit_id",
+            "content_version_id",
+            "id",
+            name="uq_answer_record_full_key",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
@@ -61,6 +77,17 @@ class Feedback(Base):
             ["organization_id", "answer_id"],
             ["answer_records.organization_id", "answer_records.id"],
             name="fk_feedback_same_org_answer",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["organization_id", "exhibit_id", "content_version_id", "answer_id"],
+            [
+                "answer_records.organization_id",
+                "answer_records.exhibit_id",
+                "answer_records.content_version_id",
+                "answer_records.id",
+            ],
+            name="fk_feedback_answer_full_key",
             ondelete="CASCADE",
         ),
     )
