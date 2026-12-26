@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -57,3 +59,20 @@ def test_admin_script_uses_catalog_endpoints_and_source_checkboxes():
     assert "data-source-option" in script
     assert "selectedVersionId" in script
     assert "source-ids" not in script
+
+
+def test_admin_runbook_matches_catalog_selector_workflow():
+    runbook = (
+        Path(__file__).resolve().parents[2] / "docs" / "exhibition-admin-runbook.md"
+    ).read_text(encoding="utf-8")
+
+    assert "展馆与展区" in runbook
+    assert "内容版本选择器" in runbook
+    assert "勾选已审核来源" in runbook
+    for obsolete_instruction in (
+        "填写展区 ID",
+        "用返回的版本 ID",
+        "填写版本 ID",
+        "绑定来源 ID",
+    ):
+        assert obsolete_instruction not in runbook
