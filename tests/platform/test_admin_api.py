@@ -415,7 +415,9 @@ def test_empty_org_can_create_catalog_and_publish_through_admin_api(
 ):
     fixture = seeded_identity(db_session, slug="empty-org")
     db_session.delete(fixture.exhibit)
+    db_session.flush()
     db_session.delete(fixture.zone)
+    db_session.flush()
     db_session.delete(fixture.exhibition)
     db_session.commit()
     owner_csrf = _login_as(api_client, fixture.owner.email)

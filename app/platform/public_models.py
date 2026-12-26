@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.platform.db import Base
@@ -16,9 +16,9 @@ class AnswerRecord(Base):
     __tablename__ = "answer_records"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    organization_id: Mapped[str] = mapped_column(String(36), index=True)
-    exhibit_id: Mapped[str] = mapped_column(String(36), index=True)
-    content_version_id: Mapped[str] = mapped_column(String(36), index=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    exhibit_id: Mapped[str] = mapped_column(ForeignKey("exhibits.id"), index=True)
+    content_version_id: Mapped[str] = mapped_column(ForeignKey("content_versions.id"), index=True)
     mode: Mapped[str] = mapped_column(String(20))
     retrieval_scope: Mapped[str] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(30))
@@ -35,10 +35,10 @@ class Feedback(Base):
     __tablename__ = "feedback"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    answer_id: Mapped[str] = mapped_column(String(36), index=True)
-    organization_id: Mapped[str] = mapped_column(String(36), index=True)
-    exhibit_id: Mapped[str] = mapped_column(String(36), index=True)
-    content_version_id: Mapped[str] = mapped_column(String(36), index=True)
+    answer_id: Mapped[str] = mapped_column(ForeignKey("answer_records.id", ondelete="CASCADE"), index=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    exhibit_id: Mapped[str] = mapped_column(ForeignKey("exhibits.id"), index=True)
+    content_version_id: Mapped[str] = mapped_column(ForeignKey("content_versions.id"), index=True)
     feedback_type: Mapped[str] = mapped_column(String(30))
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     process_status: Mapped[str] = mapped_column(String(20), default="open")
@@ -53,7 +53,7 @@ class UsageCounter(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    organization_id: Mapped[str] = mapped_column(String(36), index=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
     usage_date: Mapped[str] = mapped_column(String(10))
     ai_calls: Mapped[int] = mapped_column(Integer, default=0)
     retrieval_calls: Mapped[int] = mapped_column(Integer, default=0)

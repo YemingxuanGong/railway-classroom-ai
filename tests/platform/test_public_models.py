@@ -1,9 +1,18 @@
 from datetime import timedelta
+import subprocess
+import sys
 
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.platform.models import utcnow
+from app.platform.models import (
+    ContentVersion,
+    Exhibition,
+    Exhibit,
+    Organization,
+    Zone,
+    utcnow,
+)
 from app.platform.public_models import (
     AnswerRecord,
     AnonymousThrottle,
@@ -12,11 +21,65 @@ from app.platform.public_models import (
 )
 
 
+def _seed_exhibit_tree(db_session):
+    organization = Organization(slug="org-1", name="机构 1")
+    db_session.add(organization)
+    db_session.flush()
+    exhibition = Exhibition(organization_id=organization.id, slug="exhibition-1", title="测试展")
+    db_session.add(exhibition)
+    db_session.flush()
+    zone = Zone(
+        organization_id=organization.id,
+        exhibition_id=exhibition.id,
+        slug="zone-1",
+        title="测试展区",
+    )
+    db_session.add(zone)
+    db_session.flush()
+    exhibit = Exhibit(organization_id=organization.id, zone_id=zone.id, slug="exhibit-1", title="测试展项")
+    db_session.add(exhibit)
+    db_session.flush()
+    version = ContentVersion(
+        organization_id=organization.id,
+        exhibit_id=exhibit.id,
+        version_number=1,
+        state="published",
+        body_json={"public": {"title": "讲解", "body": "正文", "suggested_questions": []}},
+        contains_ai_draft=False,
+        created_by="user-1",
+    )
+    db_session.add(version)
+    db_session.flush()
+    exhibit.published_version_id = version.id
+    exhibit.latest_version_id = version.id
+    db_session.commit()
+    return organization, exhibit, version
+
+
+def test_public_models_import_from_fresh_process():
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import app.platform.public_models; "
+                "import app.platform.models; "
+                "import app.platform.db"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_answer_feedback_usage_and_throttle_round_trip(db_session):
+    organization, exhibit, version = _seed_exhibit_tree(db_session)
     answer = AnswerRecord(
-        organization_id="org-1",
-        exhibit_id="exhibit-1",
-        content_version_id="version-1",
+        organization_id=organization.id,
+        exhibit_id=exhibit.id,
+        content_version_id=version.id,
         mode="public",
         retrieval_scope="exhibit",
         status="answered",
@@ -32,20 +95,16 @@ def test_answer_feedback_usage_and_throttle_round_trip(db_session):
 
     feedback = Feedback(
         answer_id=answer.id,
-        organization_id="org-1",
-        exhibit_id="exhibit-1",
-        content_version_id="version-1",
+        organization_id=organization.id,
+        exhibit_id=exhibit.id,
+        content_version_id=version.id,
         feedback_type="helpful",
         comment="很清楚",
         process_status="open",
         expires_at=utcnow() + timedelta(days=90),
     )
-    usage = UsageCounter(organization_id="org-1", usage_date="2026-12-27")
-    throttle = AnonymousThrottle(
-        key_hash="hash-1",
-        window_start=utcnow(),
-        count=1,
-    )
+    usage = UsageCounter(organization_id=organization.id, usage_date="2026-12-27")
+    throttle = AnonymousThrottle(key_hash="hash-1", window_start=utcnow(), count=1)
     db_session.add_all([feedback, usage, throttle])
     db_session.commit()
 
@@ -55,10 +114,49 @@ def test_answer_feedback_usage_and_throttle_round_trip(db_session):
     assert db_session.get(AnonymousThrottle, throttle.id).count == 1
 
 
+def test_answer_requires_existing_organization_exhibit_and_version(db_session):
+    answer = AnswerRecord(
+        organization_id="missing-org",
+        exhibit_id="missing-exhibit",
+        content_version_id="missing-version",
+        mode="public",
+        retrieval_scope="exhibit",
+        status="answered",
+        question_json={"text": "问题"},
+        answer_json={"text": "答案"},
+        evidence_json=[],
+        model_id="deepseek-flash",
+        prompt_version="v1",
+        expires_at=utcnow() + timedelta(hours=24),
+    )
+    db_session.add(answer)
+
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+
+
+def test_feedback_requires_existing_answer(db_session):
+    feedback = Feedback(
+        answer_id="missing-answer",
+        organization_id="missing-org",
+        exhibit_id="missing-exhibit",
+        content_version_id="missing-version",
+        feedback_type="helpful",
+        comment="",
+        process_status="open",
+        expires_at=utcnow() + timedelta(days=90),
+    )
+    db_session.add(feedback)
+
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+
+
 def test_usage_counter_unique_per_organization_and_date(db_session):
-    db_session.add(UsageCounter(organization_id="org-1", usage_date="2026-12-27"))
+    organization, _, _ = _seed_exhibit_tree(db_session)
+    db_session.add(UsageCounter(organization_id=organization.id, usage_date="2026-12-27"))
     db_session.commit()
-    db_session.add(UsageCounter(organization_id="org-1", usage_date="2026-12-27"))
+    db_session.add(UsageCounter(organization_id=organization.id, usage_date="2026-12-27"))
 
     with pytest.raises(IntegrityError):
         db_session.commit()
