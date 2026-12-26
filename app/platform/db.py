@@ -37,3 +37,7 @@ SessionLocal = create_session_factory(ENGINE)
 def get_session() -> Generator[Session, None, None]:
     with SessionLocal() as session:
         yield session
+
+
+# 确保公开问答模型注册到同一个 Alembic metadata。
+from app.platform import public_models  # noqa: E402, F401

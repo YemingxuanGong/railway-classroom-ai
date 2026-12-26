@@ -1,0 +1,73 @@
+"""访客问答、反馈、用量与匿名频率限制的持久化模型。"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from uuid import uuid4
+
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.platform.db import Base
+from app.platform.models import utcnow
+
+
+class AnswerRecord(Base):
+    __tablename__ = "answer_records"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    organization_id: Mapped[str] = mapped_column(String(36), index=True)
+    exhibit_id: Mapped[str] = mapped_column(String(36), index=True)
+    content_version_id: Mapped[str] = mapped_column(String(36), index=True)
+    mode: Mapped[str] = mapped_column(String(20))
+    retrieval_scope: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(30))
+    question_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    answer_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    evidence_json: Mapped[list] = mapped_column(JSON, default=list)
+    model_id: Mapped[str] = mapped_column(String(80))
+    prompt_version: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Feedback(Base):
+    __tablename__ = "feedback"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    answer_id: Mapped[str] = mapped_column(String(36), index=True)
+    organization_id: Mapped[str] = mapped_column(String(36), index=True)
+    exhibit_id: Mapped[str] = mapped_column(String(36), index=True)
+    content_version_id: Mapped[str] = mapped_column(String(36), index=True)
+    feedback_type: Mapped[str] = mapped_column(String(30))
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    process_status: Mapped[str] = mapped_column(String(20), default="open")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class UsageCounter(Base):
+    __tablename__ = "usage_counters"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "usage_date", name="uq_usage_org_date"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    organization_id: Mapped[str] = mapped_column(String(36), index=True)
+    usage_date: Mapped[str] = mapped_column(String(10))
+    ai_calls: Mapped[int] = mapped_column(Integer, default=0)
+    retrieval_calls: Mapped[int] = mapped_column(Integer, default=0)
+    no_result_count: Mapped[int] = mapped_column(Integer, default=0)
+    feedback_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class AnonymousThrottle(Base):
+    __tablename__ = "anonymous_throttles"
+    __table_args__ = (
+        UniqueConstraint("key_hash", "window_start", name="uq_anonymous_throttle_key_window"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    key_hash: Mapped[str] = mapped_column(String(64), index=True)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    count: Mapped[int] = mapped_column(Integer, default=0)
