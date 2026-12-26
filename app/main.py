@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import os
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -24,6 +26,7 @@ from app.documents import (
 from app.llm import ModelNotConfigured, ModelRequestError, create_model
 from app.platform.admin_catalog import router as admin_catalog_router
 from app.platform.admin_router import router as staff_auth_router
+from app.platform.bootstrap import run_migrations
 from app.qa import QAService
 from app.retrieval import RetrievalEngine, SearchResult
 from app.schemas import (
@@ -69,10 +72,19 @@ def load_demo_document(path: Path = DEMO_DOCUMENT_PATH) -> DemoDocument:
     return DemoDocument(id="railway-basics", title=title, text=text)
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """部署环境配置数据库后，在服务启动前执行幂等迁移。"""
+
+    run_migrations(os.getenv("DATABASE_URL"))
+    yield
+
+
 app = FastAPI(
     title="铁路小课堂 API",
     description="铁路科普 AI 问答项目，提供 BM25 资料检索和有证据引用的兼容模型问答。",
     version="0.3.0-stage3",
+    lifespan=lifespan,
 )
 
 app.include_router(staff_auth_router)

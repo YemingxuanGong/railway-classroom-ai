@@ -1,3 +1,5 @@
+from fastapi.testclient import TestClient
+
 from app.platform.bootstrap import run_migrations
 
 
@@ -30,3 +32,16 @@ def test_render_bootstrap_skips_local_runs_without_database_url():
 
     assert ran is False
     assert calls == []
+
+
+def test_fastapi_startup_runs_migrations_when_database_url_is_configured(monkeypatch):
+    import app.main as main_module
+
+    calls = []
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@host/db")
+    monkeypatch.setattr(main_module, "run_migrations", lambda url: calls.append(url) or True)
+
+    with TestClient(main_module.app):
+        pass
+
+    assert calls == ["postgresql://user:pass@host/db"]
