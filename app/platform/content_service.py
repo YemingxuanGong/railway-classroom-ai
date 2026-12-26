@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from urllib.parse import urlparse
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.platform.models import (
@@ -375,6 +376,13 @@ def withdraw_version(
     return version
 
 
+def _next_version_number(db: Session, exhibit_id: str) -> int:
+    current_max = db.query(func.max(ContentVersion.version_number)).filter(
+        ContentVersion.exhibit_id == exhibit_id
+    ).scalar()
+    return (current_max or 0) + 1
+
+
 def _copy_version_as_draft(
     db: Session,
     version: ContentVersion,
@@ -383,7 +391,7 @@ def _copy_version_as_draft(
     draft = ContentVersion(
         organization_id=version.organization_id,
         exhibit_id=version.exhibit_id,
-        version_number=version.version_number + 1,
+        version_number=_next_version_number(db, version.exhibit_id),
         state="draft",
         body_json=copy.deepcopy(version.body_json or {}),
         contains_ai_draft=version.contains_ai_draft,
