@@ -78,6 +78,8 @@ def create_draft_with_valid_source(db, fixture, created_by=None):
     )
     version.sources.append(add_valid_source(db, fixture.org.id))
     db.add(version)
+    db.flush()
+    fixture.exhibit.latest_version_id = version.id
     db.commit()
     return version
 
@@ -95,8 +97,33 @@ def publish_valid_version(db, fixture):
 
 
 def create_pending_version_with_source(db, fixture, rights_basis):
-    version = create_draft_with_valid_source(db, fixture)
-    version.sources[0].rights_basis = rights_basis
+    body = {
+        mode: {"title": "讲解", "body": f"{mode} 讲解正文", "suggested_questions": ["这是什么？"]}
+        for mode in ("public", "student", "advanced", "teacher")
+    }
+    source = SourceRecord(
+        organization_id=fixture.org.id,
+        title="来源待核对",
+        publisher="公开机构",
+        url="https://example.invalid/source",
+        published_on="2026-01-01",
+        accessed_on="2026-12-26",
+        rights_basis=rights_basis,
+        review_state="approved",
+    )
+    version = ContentVersion(
+        organization_id=fixture.org.id,
+        exhibit_id=fixture.exhibit.id,
+        version_number=1,
+        state="draft",
+        body_json=body,
+        contains_ai_draft=False,
+        created_by=fixture.editor.id,
+    )
+    version.sources.append(source)
+    db.add(version)
+    db.flush()
+    fixture.exhibit.latest_version_id = version.id
     db.commit()
     return submit_for_review(db, fixture.org.id, version.id, fixture.editor.id)
 

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.platform.db import Base
@@ -130,8 +130,20 @@ class SourceRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class ImmutableSourceError(RuntimeError):
+    """已保存的来源记录不允许修改，修订内容必须创建新来源记录。"""
+
+
+@event.listens_for(SourceRecord, "before_update")
+def _block_source_update(mapper, connection, target):
+    raise ImmutableSourceError("资料来源已保存，不能修改；请创建新的来源记录")
+
+
 class ContentVersion(Base):
     __tablename__ = "content_versions"
+    __table_args__ = (
+        UniqueConstraint("exhibit_id", "version_number", name="uq_content_version_exhibit_number"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+
 from sqlalchemy.orm import Session
 
 from app.platform.models import (
@@ -34,6 +36,16 @@ class ReviewSeparationError(ValueError):
 
 class SourceReadinessError(ValueError):
     pass
+
+
+def _validate_body_not_empty(version: ContentVersion) -> None:
+    modes = ("public", "student", "advanced", "teacher")
+    has_body = any(
+        ((version.body_json or {}).get(mode) or {}).get("body", "").strip()
+        for mode in modes
+    )
+    if not has_body:
+        raise InvalidTransition("至少一个讲解模式需要非空正文")
 
 
 def get_version_for_org(db: Session, organization_id: str, version_id: str) -> ContentVersion:
@@ -167,6 +179,7 @@ def submit_for_review(
     _assert_role(db, organization_id, actor_id, {"owner", "editor"})
     if version.state != "draft":
         raise InvalidTransition("只有草稿可以提交审核")
+    _validate_body_not_empty(version)
     version.state = "pending_review"
     version.submitted_by = actor_id
     version.submitted_at = utcnow()
@@ -185,6 +198,7 @@ def approve_and_publish(
     version = get_version_for_org(db, organization_id, version_id)
     if version.state != "pending_review":
         raise InvalidTransition("只有待审核版本可以发布")
+    _validate_body_not_empty(version)
     if version.submitted_by == reviewer_id:
         raise ReviewSeparationError("提交版本的人不能批准该版本")
     _assert_role(db, organization_id, reviewer_id, {"owner", "reviewer"})
@@ -197,6 +211,8 @@ def approve_and_publish(
     version.published_at = utcnow()
 
     exhibit = db.get(Exhibit, version.exhibit_id)
+    if exhibit.latest_version_id != version.id:
+        raise InvalidTransition("只能批准该展项当前最新的待审核版本")
     if exhibit.published_version_id:
         previous = db.get(ContentVersion, exhibit.published_version_id)
         if previous is not None:
@@ -240,7 +256,7 @@ def _copy_version_as_draft(
         exhibit_id=version.exhibit_id,
         version_number=version.version_number + 1,
         state="draft",
-        body_json=dict(version.body_json or {}),
+        body_json=copy.deepcopy(version.body_json or {}),
         contains_ai_draft=version.contains_ai_draft,
         created_by=actor_id,
     )
