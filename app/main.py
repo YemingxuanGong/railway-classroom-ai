@@ -22,6 +22,7 @@ from app.documents import (
     user_inputs_to_passages,
 )
 from app.llm import ModelNotConfigured, ModelRequestError, create_model
+from app.platform.admin_catalog import router as admin_catalog_router
 from app.platform.admin_router import router as staff_auth_router
 from app.qa import QAService
 from app.retrieval import RetrievalEngine, SearchResult
@@ -75,6 +76,7 @@ app = FastAPI(
 )
 
 app.include_router(staff_auth_router)
+app.include_router(admin_catalog_router)
 
 
 @lru_cache(maxsize=1)

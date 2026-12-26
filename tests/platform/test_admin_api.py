@@ -5,7 +5,13 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.platform.db import get_session
-from app.platform.models import SourceRecord, StaffSession
+from app.platform.models import (
+    Membership,
+    MembershipRole,
+    SourceRecord,
+    StaffSession,
+    User,
+)
 from app.platform.security import hash_password
 from tests.platform.factories import (
     create_pending_version_with_source,
@@ -205,6 +211,148 @@ def test_owner_can_create_draft_and_editor_can_update(api_client, db_session):
 
     assert update_response.status_code == 200
     assert update_response.json()["body_json"]["public"]["body"] == "这是公开讲解正文"
+
+
+def _valid_four_mode_body(title: str, text: str) -> dict:
+    return {
+        mode: {"title": title, "body": f"{text}-{mode}", "suggested_questions": ["这是什么？"]}
+        for mode in ("public", "student", "advanced", "teacher")
+    }
+
+
+def test_empty_org_can_create_catalog_and_publish_through_admin_api(
+    api_client,
+    db_session,
+):
+    fixture = seeded_identity(db_session, slug="empty-org")
+    db_session.delete(fixture.exhibit)
+    db_session.delete(fixture.zone)
+    db_session.delete(fixture.exhibition)
+    db_session.commit()
+    owner_csrf = _login_as(api_client, fixture.owner.email)
+    base = f"/api/staff/orgs/{fixture.org.slug}"
+
+    exhibition_response = api_client.post(
+        f"{base}/exhibitions",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={"slug": "hunan-exhibition", "title": "湖南铁路装备科普展"},
+    )
+    assert exhibition_response.status_code == 200
+    exhibition_id = exhibition_response.json()["id"]
+
+    zone_response = api_client.post(
+        f"{base}/exhibitions/{exhibition_id}/zones",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={"slug": "locomotive-zone", "title": "机车动力展区"},
+    )
+    assert zone_response.status_code == 200
+    zone_id = zone_response.json()["id"]
+
+    exhibit_response = api_client.post(
+        f"{base}/exhibits",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={"zone_id": zone_id, "slug": "steam-locomotive", "title": "蒸汽机车"},
+    )
+    assert exhibit_response.status_code == 200
+    version_id = exhibit_response.json()["id"]
+    exhibit_id = exhibit_response.json()["exhibit_id"]
+
+    source_response = api_client.post(
+        f"{base}/sources",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={
+            "title": "公开铁路科普资料",
+            "publisher": "公开机构",
+            "url": "https://example.invalid/railway-source",
+            "published_on": "2026-01-01",
+            "accessed_on": "2026-12-26",
+            "rights_basis": "项目自行概括公开资料",
+        },
+    )
+    assert source_response.status_code == 200
+    source_id = source_response.json()["id"]
+
+    update_response = api_client.put(
+        f"{base}/versions/{version_id}",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={
+            "body_json": _valid_four_mode_body("蒸汽机车", "公开讲解正文"),
+            "source_ids": [source_id],
+        },
+    )
+    assert update_response.status_code == 200
+
+    submit_response = api_client.post(
+        f"{base}/versions/{version_id}/submit",
+        headers={"X-CSRF-Token": owner_csrf},
+    )
+    assert submit_response.status_code == 200
+
+    reviewer_csrf = _login_as(api_client, fixture.reviewer.email)
+    approve_response = api_client.post(
+        f"{base}/versions/{version_id}/approve",
+        headers={"X-CSRF-Token": reviewer_csrf},
+        json={"comment": "资料和四模式正文已审核"},
+    )
+    assert approve_response.status_code == 200
+    assert approve_response.json()["state"] == "published"
+
+    exhibitions = api_client.get(f"{base}/exhibitions").json()
+    zones = api_client.get(f"{base}/exhibitions/{exhibition_id}/zones").json()
+    exhibits = api_client.get(f"{base}/zones/{zone_id}/exhibits").json()
+    versions = api_client.get(f"{base}/exhibits/{exhibit_id}/versions").json()
+    detail = api_client.get(f"{base}/versions/{version_id}").json()
+    assert exhibitions[0]["id"] == exhibition_id
+    assert zones[0]["id"] == zone_id
+    assert exhibits[0]["id"] == exhibit_id
+    assert versions[0]["id"] == version_id
+    assert detail["body_json"]["public"]["body"].startswith("公开讲解正文")
+
+
+def test_catalog_creation_is_role_protected_and_cross_org_hidden(
+    api_client,
+    db_session,
+):
+    password_hash = hash_password("safe-password")
+    org_a = seed_org_roles(db_session, slug="catalog-a", password_hash=password_hash)
+    org_b = seed_org_roles(db_session, slug="catalog-b", password_hash=password_hash)
+
+    reviewer_csrf = _login_as(api_client, org_a.reviewer.email)
+    denied = api_client.post(
+        f"/api/staff/orgs/{org_a.org.slug}/exhibitions",
+        headers={"X-CSRF-Token": reviewer_csrf},
+        json={"slug": "forbidden", "title": "不允许创建"},
+    )
+    assert denied.status_code == 403
+
+    teacher = User(email="teacher-catalog@example.invalid", password_hash=password_hash)
+    db_session.add(teacher)
+    db_session.flush()
+    db_session.add(
+        Membership(
+            organization_id=org_a.org.id,
+            user_id=teacher.id,
+            role=MembershipRole.TEACHER.value,
+        )
+    )
+    db_session.commit()
+    teacher_csrf = _login_as(api_client, teacher.email)
+    teacher_denied = api_client.post(
+        f"/api/staff/orgs/{org_a.org.slug}/exhibitions",
+        headers={"X-CSRF-Token": teacher_csrf},
+        json={"slug": "teacher-forbidden", "title": "教师不能创建"},
+    )
+    assert teacher_denied.status_code == 403
+
+    b_owner_csrf = _login_as(api_client, org_b.owner.email)
+    hidden_zones = api_client.get(
+        f"/api/staff/orgs/{org_b.org.slug}/exhibitions/{org_a.exhibition.id}/zones"
+    )
+    hidden_versions = api_client.get(
+        f"/api/staff/orgs/{org_b.org.slug}/exhibits/{org_a.exhibit.id}/versions"
+    )
+    assert hidden_zones.status_code == 404
+    assert hidden_versions.status_code == 404
 
 
 def test_published_version_cannot_be_edited_through_api(api_client, db_session):
