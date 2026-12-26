@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>展项讲解 · 铁路小课堂</title>
+    <link rel="stylesheet" href="/exhibit.css" />
+    <script src="/exhibit-cache.js" defer></script>
+    <script src="/exhibit.js" defer></script>
+  </head>
+  <body>
+    <header class="exhibit-header">
+      <a href="/">铁路小课堂</a>
+      <span id="content-version">内容加载中</span>
+    </header>
+
+    <main id="exhibit-shell">
+      <section class="hero-card">
+        <p id="exhibit-path" class="eyebrow">展项讲解</p>
+        <h1 id="exhibit-title">正在读取已审核展项…</h1>
+        <p id="organization-name" class="muted"></p>
+      </section>
+
+      <div id="offline-banner" class="banner warning" hidden>
+        当前网络不可用，正在查看本机缓存的基础讲解。恢复网络后可以继续提问。
+      </div>
+      <div id="load-error" class="banner error" hidden>
+        <span id="load-error-text">展项加载失败。</span>
+        <button id="retry-button" type="button">重新加载</button>
+      </div>
+
+      <section class="guide-card">
+        <div id="mode-switcher" class="mode-switcher" role="tablist" aria-label="讲解模式">
+          <button type="button" data-mode="public">大众速览</button>
+          <button type="button" data-mode="student">学生学习</button>
+          <button type="button" data-mode="advanced">深入学习</button>
+          <button type="button" data-mode="teacher">教师版</button>
+        </div>
+        <article id="mode-content" class="mode-content"></article>
+      </section>
+
+      <section class="ask-card" aria-labelledby="ask-heading">
+        <h2 id="ask-heading">向这个展项提问</h2>
+        <p class="muted">回答只依据本展馆已审核资料，并标出证据来源。</p>
+        <div id="suggested-questions" class="suggested-questions"></div>
+        <label for="question-input">你的问题</label>
+        <textarea
+          id="question-input"
+          rows="3"
+          minlength="2"
+          maxlength="300"
+          placeholder="例如：受电弓的作用是什么？"
+        ></textarea>
+        <button id="ask-button" class="primary" type="button">获取有据讲解</button>
+      </section>
+
+      <section id="answer-region" class="answer-card" aria-live="polite" hidden>
+        <p id="answer-scope" class="eyebrow"></p>
+        <div id="answer-text"></div>
+        <p id="answer-message" class="muted"></p>
+        <button id="answer-retry" type="button" hidden>稍后重试</button>
+      </section>
+
+      <section class="evidence-section">
+        <h2>回答依据</h2>
+        <div id="evidence-list" class="evidence-list"></div>
+      </section>
+
+      <form id="feedback-form" class="feedback-card" hidden>
+        <fieldset>
+          <legend>这条讲解有帮助吗？</legend>
+          <label><input type="radio" name="feedback_type" value="helpful" /> 有帮助</label>
+          <label><input type="radio" name="feedback_type" value="content_error" /> 内容有误</label>
+          <label><input type="radio" name="feedback_type" value="unresolved" /> 未解决问题</label>
+        </fieldset>
+        <label for="feedback-comment">其他意见（选填，请勿填写个人信息）</label>
+        <textarea id="feedback-comment" rows="2" maxlength="300"></textarea>
+        <button type="submit">提交匿名反馈</button>
+        <p id="feedback-status" class="muted" aria-live="polite"></p>
+      </form>
+
+      <p id="privacy-note" class="privacy-note">
+        本页面无需注册，不收集姓名和手机号。匿名使用数据仅用于展项改进；
+        提问内容、讲解模式和检索到的已审核资料会发送给模型服务。请勿输入个人信息。
+      </p>
+    </main>
+  </body>
+</html>

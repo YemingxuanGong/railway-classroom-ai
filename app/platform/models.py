@@ -112,7 +112,10 @@ class Zone(Base):
 
 class Exhibit(Base):
     __tablename__ = "exhibits"
-    __table_args__ = (UniqueConstraint("organization_id", "slug", name="uq_exhibit_org_slug"),)
+    __table_args__ = (
+        UniqueConstraint("organization_id", "slug", name="uq_exhibit_org_slug"),
+        UniqueConstraint("organization_id", "id", name="uq_exhibit_org_id"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
@@ -153,6 +156,13 @@ class ContentVersion(Base):
     __tablename__ = "content_versions"
     __table_args__ = (
         UniqueConstraint("exhibit_id", "version_number", name="uq_content_version_exhibit_number"),
+        UniqueConstraint("organization_id", "id", name="uq_content_version_org_id"),
+        UniqueConstraint(
+            "organization_id",
+            "exhibit_id",
+            "id",
+            name="uq_content_version_org_exhibit_id",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
@@ -173,6 +183,29 @@ class ContentVersion(Base):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sources: Mapped[list[SourceRecord]] = relationship(secondary=content_version_sources)
+
+
+@event.listens_for(ContentVersion.sources, "append")
+def _block_source_append_after_draft(version: ContentVersion, source: SourceRecord, initiator) -> None:
+    if version.state != "draft":
+        raise ImmutableSourceError("只有草稿版本可以增加资料来源")
+
+
+@event.listens_for(ContentVersion.sources, "remove")
+def _block_source_remove_after_draft(version: ContentVersion, source: SourceRecord, initiator) -> None:
+    if version.state != "draft":
+        raise ImmutableSourceError("只有草稿版本可以移除资料来源")
+
+
+@event.listens_for(ContentVersion.sources, "set")
+def _block_source_replace_after_draft(
+    version: ContentVersion,
+    new_sources,
+    old_sources,
+    initiator,
+) -> None:
+    if version.state != "draft":
+        raise ImmutableSourceError("只有草稿版本可以替换资料来源")
 
 
 class ReviewAction(Base):

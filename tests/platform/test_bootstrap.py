@@ -40,6 +40,19 @@ def test_fastapi_startup_runs_migrations_when_database_url_is_configured(monkeyp
     calls = []
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@host/db")
     monkeypatch.setattr(main_module, "run_migrations", lambda url: calls.append(url) or True)
+    monkeypatch.setattr(
+        main_module,
+        "bootstrap_from_environment",
+        lambda session, environment: None,
+    )
+    async def no_retention_once(purge_once):
+        return None
+
+    async def no_worker(stop_event, **kwargs):
+        await stop_event.wait()
+
+    monkeypatch.setattr(main_module, "run_retention_safely", no_retention_once)
+    monkeypatch.setattr(main_module, "periodic_retention_loop", no_worker)
 
     with TestClient(main_module.app):
         pass
