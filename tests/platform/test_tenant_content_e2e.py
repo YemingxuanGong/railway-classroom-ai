@@ -1,19 +1,23 @@
+from contextlib import contextmanager
+
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.platform.content_service import create_revision_from_published
 from app.platform.db import get_session
-from app.platform.models import ContentVersion
 from app.platform.security import hash_password
 from tests.platform.factories import seed_org_roles
 
 
+@contextmanager
 def _client_with_db(db_session):
     def override_db():
         yield db_session
 
     app.dependency_overrides[get_session] = override_db
-    return TestClient(app)
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.pop(get_session, None)
 
 
 def _login(client, email: str, password: str = "safe-password") -> str:
@@ -121,22 +125,23 @@ def test_complete_content_lifecycle_is_isolated_between_two_orgs(db_session):
         assert detail.status_code == 200
         assert detail.json()["body_json"]["public"]["body"] == original_public_body
 
-        # 创建修订草稿；已发布正文不能因修订而改变。
-        published = (
-            db_session.query(ContentVersion)
-            .filter(ContentVersion.id == version_id)
-            .one()
+        # 通过管理 API 创建修订草稿；已发布正文不能因修订而改变。
+        editor_csrf = _login(client, org_a.editor.email)
+        revise_response = client.post(
+            f"{base_a}/versions/{version_id}/revise",
+            headers={"X-CSRF-Token": editor_csrf},
         )
-        draft = create_revision_from_published(
-            db_session,
-            org_a.org.id,
-            published.id,
-            org_a.editor.id,
+        assert revise_response.status_code == 200
+        draft = revise_response.json()
+        assert draft["version_number"] == 2
+        assert draft["state"] == "draft"
+
+        published_after_revise = client.get(f"{base_a}/versions/{version_id}")
+        assert published_after_revise.status_code == 200
+        assert (
+            published_after_revise.json()["body_json"]["public"]["body"]
+            == original_public_body
         )
-        assert draft.version_number == published.version_number + 1
-        assert draft.state == "draft"
-        db_session.refresh(published)
-        assert published.body_json["public"]["body"] == original_public_body
 
         # 当前发布版本可以撤回，历史记录仍存在。
         reviewer_csrf = _login(client, org_a.reviewer.email)
@@ -173,7 +178,7 @@ def test_complete_content_lifecycle_is_isolated_between_two_orgs(db_session):
         assert cross_org_version.status_code == 404
 
         cross_org_bind = client.put(
-            f"/api/staff/orgs/{org_b.org.slug}/versions/{draft.id}",
+            f"/api/staff/orgs/{org_b.org.slug}/versions/{draft['id']}",
             headers={"X-CSRF-Token": b_owner_csrf},
             json={"body_json": _four_mode_body("越权"), "source_ids": [source_id]},
         )

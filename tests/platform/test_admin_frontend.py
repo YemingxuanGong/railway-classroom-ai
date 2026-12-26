@@ -46,6 +46,7 @@ def test_admin_page_uses_catalog_selectors_instead_of_manual_ids():
     assert 'id="version-id"' not in page
     assert 'id="review-version-id"' not in page
     assert 'id="source-ids"' not in page
+    assert 'id="revise-button"' in page
 
 
 def test_admin_script_uses_catalog_endpoints_and_source_checkboxes():
@@ -59,6 +60,7 @@ def test_admin_script_uses_catalog_endpoints_and_source_checkboxes():
     assert "data-source-option" in script
     assert "selectedVersionId" in script
     assert "source-ids" not in script
+    assert 'transition("revise"' in script
 
 
 def test_admin_runbook_matches_catalog_selector_workflow():

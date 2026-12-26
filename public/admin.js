@@ -574,4 +574,8 @@ document.querySelector("#restore-button").addEventListener("click", () => {
   transition("restore", {}, "已恢复为新草稿");
 });
 
+document.querySelector("#revise-button").addEventListener("click", () => {
+  transition("revise", {}, "已创建修订草稿");
+});
+
 refreshIdentity();

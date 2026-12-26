@@ -48,6 +48,7 @@ from app.platform.content_service import (
     attach_approved_sources,
     approve_and_publish,
     create_exhibit_draft,
+    create_revision_from_published,
     create_reviewed_source,
     get_version_for_org,
     restore_version_as_draft,
@@ -420,6 +421,26 @@ def restore_version(
 ):
     try:
         version = restore_version_as_draft(
+            db,
+            context.organization.id,
+            version_id,
+            context.user.id,
+        )
+        return _version_out(version)
+    except Exception as exc:
+        raise _service_error(exc) from exc
+
+
+@router.post("/orgs/{slug}/versions/{version_id}/revise", response_model=ContentVersionOut)
+def revise_published_version(
+    version_id: str,
+    context=Depends(require_roles("owner", "editor")),
+    db: Session = Depends(get_session),
+):
+    """从已发布版本创建新的修订草稿，已发布版本保持不可修改。"""
+
+    try:
+        version = create_revision_from_published(
             db,
             context.organization.id,
             version_id,

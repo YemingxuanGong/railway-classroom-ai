@@ -71,6 +71,7 @@ button {
 #submit-version-button, #approve-button { background: var(--signal); }
 
 #restore-button { background: #56727b; }
+#revise-button { background: #31536b; }
 #withdraw-button { background: #9a4838; }
 
 .row {

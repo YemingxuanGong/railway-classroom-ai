@@ -399,6 +399,57 @@ def test_reviewer_can_approve_withdraw_and_editor_restore(api_client, db_session
     assert restore_response.json()["state"] == "draft"
 
 
+def test_editor_can_revise_published_version_and_published_body_is_unchanged(
+    api_client,
+    db_session,
+):
+    fixture = seeded_identity(db_session)
+    version = publish_valid_version(db_session, fixture)
+    published_public_body = version.body_json["public"]["body"]
+    editor_csrf = _login_as(api_client, fixture.editor.email)
+
+    response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/versions/{version.id}/revise",
+        headers={"X-CSRF-Token": editor_csrf},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["state"] == "draft"
+    assert response.json()["version_number"] == version.version_number + 1
+    assert response.json()["id"] != version.id
+
+    published = api_client.get(f"/api/staff/orgs/{fixture.org.slug}/versions/{version.id}")
+    assert published.status_code == 200
+    assert published.json()["body_json"]["public"]["body"] == published_public_body
+
+
+def test_revise_requires_editor_role_and_rejects_non_published_state(
+    api_client,
+    db_session,
+):
+    fixture = seeded_identity(db_session)
+    version = publish_valid_version(db_session, fixture)
+
+    reviewer_csrf = _login_as(api_client, fixture.reviewer.email)
+    denied = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/versions/{version.id}/revise",
+        headers={"X-CSRF-Token": reviewer_csrf},
+    )
+    assert denied.status_code == 403
+
+    editor_csrf = _login_as(api_client, fixture.editor.email)
+    draft_response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/versions/{version.id}/revise",
+        headers={"X-CSRF-Token": editor_csrf},
+    )
+    assert draft_response.status_code == 200
+    non_published = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/versions/{draft_response.json()['id']}/revise",
+        headers={"X-CSRF-Token": editor_csrf},
+    )
+    assert non_published.status_code == 409
+
+
 def test_org_a_route_is_hidden_from_org_b_member(api_client, db_session):
     password_hash = hash_password("safe-password")
     a = seed_org_roles(db_session, slug="org-a", password_hash=password_hash)
