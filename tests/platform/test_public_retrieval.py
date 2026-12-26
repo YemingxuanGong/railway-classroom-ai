@@ -111,3 +111,33 @@ def test_reviewer_conflict_group_stops_evidence_synthesis(db_session):
     assert plan.scope == "conflict"
     assert plan.conflict_group.id == group.id
     assert plan.evidence == ()
+
+
+
+def test_collection_fallback_blocks_when_matched_exhibit_has_conflict(db_session):
+    fixture = seed_org_roles(db_session)
+    _publish_body(db_session, fixture, "电力机车通过受电弓获得电能并转化为动能。", "locomotive")
+    conflicting_exhibit, _, _ = _publish_body(
+        db_session,
+        fixture,
+        "站台候车必须遵守安全线并等待列车停稳。",
+        "safety",
+    )
+    source_a = add_valid_source(db_session, fixture.org.id)
+    source_b = add_valid_source(db_session, fixture.org.id)
+    group = ConflictGroup(
+        organization_id=fixture.org.id,
+        reviewer_id=fixture.reviewer.id,
+        scope_note="不同站台适用范围存在差异",
+        source_ids=[source_a.id, source_b.id],
+    )
+    db_session.add(group)
+    db_session.flush()
+    conflicting_exhibit.conflict_group_id = group.id
+    db_session.commit()
+
+    plan = plan_evidence(db_session, _question("locomotive", "站台候车要遵守什么安全线？"))
+
+    assert plan.scope == "conflict"
+    assert plan.conflict_group.id == group.id
+    assert plan.evidence == ()

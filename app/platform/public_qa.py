@@ -12,7 +12,7 @@ from app.platform.public_service import (
     build_reviewed_evidence,
     get_published_exhibit,
 )
-from app.retrieval import OUT_OF_SCOPE_PATTERN, SearchResult, tokenize
+from app.retrieval import RetrievalEngine, SearchResult
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,36 +30,18 @@ class EvidencePlan:
     conflict_group: ConflictGroup | None = None
 
 
-def _search(passages: list[SearchResult], question: str) -> tuple[SearchResult, ...]:
-    if not passages:
-        return ()
-    if OUT_OF_SCOPE_PATTERN.search(question):
-        return ()
-    query_tokens = tuple(dict.fromkeys(tokenize(question)))
-    if not query_tokens:
-        return ()
+def _search(evidence: list[SearchResult], question: str) -> tuple[SearchResult, ...]:
+    """使用统一 RetrievalEngine 检索公开证据。
 
-    # 公开展项通常只有少量已发布正文，BM25 的小语料 IDF 会变成负值。
-    # 这里继续使用项目分词与范围规则，以关键词覆盖作为小语料证据门槛。
-    matches: list[SearchResult] = []
-    for original in passages:
-        passage = original.passage
-        document_terms = set(
-            tokenize(f"{passage.title} {passage.document_title} {passage.text}")
-        )
-        matched_terms = tuple(term for term in query_tokens if term in document_terms)
-        coverage = len(matched_terms) / len(query_tokens)
-        if coverage < 0.5:
-            continue
-        matches.append(
-            SearchResult(
-                passage=passage,
-                score=coverage,
-                matched_terms=matched_terms,
-            )
-        )
-    matches.sort(key=lambda result: (-result.score, result.passage.id))
-    return tuple(matches[:3])
+    单个公开展项只有一段正文时 BM25 的小语料 IDF 可能为负；评分下限设为 0，
+    但分词、排除词、关键词覆盖门槛和排序仍全部由统一引擎执行。
+    """
+
+    if not evidence:
+        return ()
+    passages = tuple(result.passage for result in evidence)
+    engine = RetrievalEngine(passages, min_score=0.0, min_coverage=0.5)
+    return engine.search(question, top_k=3).results
 
 
 def _other_published_slugs(
@@ -84,6 +66,37 @@ def _other_published_slugs(
     return [row[0] for row in rows]
 
 
+def _conflict_for_evidence(
+    db: Session,
+    organization_id: str,
+    evidence: tuple[SearchResult, ...],
+) -> tuple[bool, ConflictGroup | None]:
+    exhibit_ids = {result.passage.document_id for result in evidence}
+    if not exhibit_ids:
+        return False, None
+    conflicting_exhibit = (
+        db.query(Exhibit)
+        .filter(
+            Exhibit.organization_id == organization_id,
+            Exhibit.id.in_(exhibit_ids),
+            Exhibit.conflict_group_id.is_not(None),
+        )
+        .order_by(Exhibit.id)
+        .first()
+    )
+    if conflicting_exhibit is None:
+        return False, None
+    group = (
+        db.query(ConflictGroup)
+        .filter_by(
+            id=conflicting_exhibit.conflict_group_id,
+            organization_id=organization_id,
+        )
+        .one_or_none()
+    )
+    return True, group
+
+
 def plan_evidence(db: Session, question: VisitorQuestion) -> EvidencePlan:
     """返回当前展项、机构兜底、不可用或冲突四种证据计划。"""
 
@@ -105,8 +118,7 @@ def plan_evidence(db: Session, question: VisitorQuestion) -> EvidencePlan:
             return EvidencePlan(scope="unavailable", evidence=())
         return EvidencePlan(scope="conflict", evidence=(), conflict_group=group)
 
-    current_evidence = build_reviewed_evidence(current, question.mode)
-    matched = _search(current_evidence, question.question)
+    matched = _search(build_reviewed_evidence(current, question.mode), question.question)
     if matched:
         return EvidencePlan(scope="exhibit", evidence=matched)
 
@@ -120,5 +132,12 @@ def plan_evidence(db: Session, question: VisitorQuestion) -> EvidencePlan:
 
     matched = _search(collection_evidence, question.question)
     if matched:
+        has_conflict, group = _conflict_for_evidence(
+            db, current.organization.id, matched
+        )
+        if has_conflict:
+            if group is None:
+                return EvidencePlan(scope="unavailable", evidence=())
+            return EvidencePlan(scope="conflict", evidence=(), conflict_group=group)
         return EvidencePlan(scope="collection", evidence=matched)
     return EvidencePlan(scope="unavailable", evidence=())
