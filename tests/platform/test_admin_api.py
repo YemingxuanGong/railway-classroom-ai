@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.platform.db import get_session
 from app.platform.models import (
+    AuditLog,
+    LoginAttempt,
     Membership,
     MembershipRole,
     SourceRecord,
@@ -86,6 +88,42 @@ def test_login_sets_secure_cookie_contract_and_stores_only_token_hash(
     raw_cookie = api_client.cookies.get("rca_session")
     assert stored_sessions[0].token_hash == hashlib.sha256(raw_cookie.encode()).hexdigest()
     assert stored_sessions[0].token_hash != raw_cookie
+
+
+def test_login_throttles_after_repeated_failures_and_hashes_identifiers(
+    api_client,
+    db_session,
+):
+    fixture = seeded_identity(db_session, slug="throttle")
+
+    for attempt in range(5):
+        response = api_client.post(
+            "/api/staff/auth/login",
+            json={"email": fixture.owner.email, "password": "wrong-password"},
+        )
+        assert response.status_code == 401, (attempt, response.text)
+
+    sixth_failure = api_client.post(
+        "/api/staff/auth/login",
+        json={"email": fixture.owner.email, "password": "wrong-password"},
+    )
+    assert sixth_failure.status_code == 429
+    assert int(sixth_failure.headers.get("retry-after", "0")) > 0
+
+    correct_password_after_lockout = api_client.post(
+        "/api/staff/auth/login",
+        json={"email": fixture.owner.email, "password": "safe-password"},
+    )
+    assert correct_password_after_lockout.status_code == 429
+
+    attempts = db_session.query(LoginAttempt).all()
+    failed = [row for row in attempts if not row.succeeded]
+    assert len(failed) >= 5
+    for row in attempts:
+        assert len(row.email_hash) == 64
+        assert len(row.client_hash) == 64
+        assert fixture.owner.email not in row.email_hash
+        assert "testclient" not in row.client_hash
 
 
 def test_production_login_marks_cookie_secure(api_client, db_session, monkeypatch):
@@ -211,6 +249,102 @@ def test_owner_can_create_draft_and_editor_can_update(api_client, db_session):
 
     assert update_response.status_code == 200
     assert update_response.json()["body_json"]["public"]["body"] == "这是公开讲解正文"
+
+
+def test_draft_edit_writes_before_after_audit_diff(api_client, db_session):
+    fixture = seeded_identity(db_session)
+    owner_csrf = _login_as(api_client, fixture.owner.email)
+
+    create_response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/exhibits",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={
+            "zone_id": fixture.zone.id,
+            "slug": "audit-exhibit",
+            "title": "审计展项",
+        },
+    )
+    version_id = create_response.json()["id"]
+
+    update_response = api_client.put(
+        f"/api/staff/orgs/{fixture.org.slug}/versions/{version_id}",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={
+            "body_json": {
+                "public": {
+                    "title": "审计展项",
+                    "body": "修改后的公开正文",
+                    "suggested_questions": ["修改后的问题"],
+                },
+                "student": {"title": "审计展项", "body": "", "suggested_questions": []},
+                "advanced": {"title": "审计展项", "body": "", "suggested_questions": []},
+                "teacher": {"title": "审计展项", "body": "", "suggested_questions": []},
+            }
+        },
+    )
+    assert update_response.status_code == 200
+
+    audit = (
+        db_session.query(AuditLog)
+        .filter(
+            AuditLog.entity_type == "content_version",
+            AuditLog.entity_id == version_id,
+            AuditLog.action == "edit_draft",
+        )
+        .one()
+    )
+    metadata = audit.metadata_json
+    assert metadata["body_before"]["public"]["body"] == ""
+    assert metadata["body_after"]["public"]["body"] == "修改后的公开正文"
+    assert metadata["changed_fields"] == ["public.body", "public.suggested_questions"]
+    assert metadata["contains_ai_draft"] == {"before": False, "after": False}
+    assert metadata["sources"]["before"] == []
+    assert metadata["sources"]["after"] == []
+
+
+def test_catalog_creation_writes_audit_records(api_client, db_session):
+    fixture = seeded_identity(db_session)
+    owner_csrf = _login_as(api_client, fixture.owner.email)
+    base = f"/api/staff/orgs/{fixture.org.slug}"
+
+    exhibition_response = api_client.post(
+        f"{base}/exhibitions",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={"slug": "audit-exhibition", "title": "审计展馆"},
+    )
+    assert exhibition_response.status_code == 200
+    exhibition_id = exhibition_response.json()["id"]
+
+    zone_response = api_client.post(
+        f"{base}/exhibitions/{exhibition_id}/zones",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={"slug": "audit-zone", "title": "审计展区"},
+    )
+    assert zone_response.status_code == 200
+    zone_id = zone_response.json()["id"]
+
+    exhibition_audit = (
+        db_session.query(AuditLog)
+        .filter(
+            AuditLog.entity_type == "exhibition",
+            AuditLog.entity_id == exhibition_id,
+            AuditLog.action == "create",
+        )
+        .one()
+    )
+    zone_audit = (
+        db_session.query(AuditLog)
+        .filter(
+            AuditLog.entity_type == "zone",
+            AuditLog.entity_id == zone_id,
+            AuditLog.action == "create",
+        )
+        .one()
+    )
+    assert exhibition_audit.actor_id == fixture.owner.id
+    assert zone_audit.actor_id == fixture.owner.id
+    assert exhibition_audit.metadata_json["slug"] == "audit-exhibition"
+    assert zone_audit.metadata_json["slug"] == "audit-zone"
 
 
 def _valid_four_mode_body(title: str, text: str) -> dict:

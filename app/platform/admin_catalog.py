@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.platform.db import get_session
 from app.platform.dependencies import require_roles
-from app.platform.models import ContentVersion, Exhibit, Exhibition, Zone
+from app.platform.models import AuditLog, ContentVersion, Exhibit, Exhibition, Zone
 
 
 router = APIRouter(prefix="/api/staff/orgs/{slug}", tags=["staff-catalog"])
@@ -152,6 +152,17 @@ def create_exhibition(
         title=payload.title,
     )
     db.add(exhibition)
+    db.flush()
+    db.add(
+        AuditLog(
+            organization_id=context.organization.id,
+            actor_id=context.user.id,
+            entity_type="exhibition",
+            entity_id=exhibition.id,
+            action="create",
+            metadata_json={"slug": exhibition.slug, "title": exhibition.title},
+        )
+    )
     try:
         db.commit()
     except IntegrityError as exc:
@@ -194,6 +205,21 @@ def create_zone(
         title=payload.title,
     )
     db.add(zone)
+    db.flush()
+    db.add(
+        AuditLog(
+            organization_id=context.organization.id,
+            actor_id=context.user.id,
+            entity_type="zone",
+            entity_id=zone.id,
+            action="create",
+            metadata_json={
+                "slug": zone.slug,
+                "title": zone.title,
+                "exhibition_id": exhibition.id,
+            },
+        )
+    )
     try:
         db.commit()
     except IntegrityError as exc:

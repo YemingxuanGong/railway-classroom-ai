@@ -37,6 +37,7 @@ def test_migration_creates_platform_tables(tmp_path):
         "review_actions",
         "conflict_groups",
         "audit_logs",
+        "staff_login_attempts",
     } <= table_names
 
 

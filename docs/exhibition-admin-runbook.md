@@ -10,6 +10,20 @@ python -m alembic upgrade head
 
 如果本地没有 `DATABASE_URL`，默认使用 SQLite 文件 `data/platform.db`。生产环境必须设置 PostgreSQL 连接字符串。
 
+## 1.1 生产环境配置
+
+生产部署必须显式设置以下两个环境变量，并保存到平台密钥管理而不是代码仓库：
+
+```text
+APP_ENV=production
+DATABASE_URL=postgresql+psycopg://用户:密码@主机:端口/数据库名
+```
+
+- `APP_ENV=production` 会让工作人员会话 Cookie 带 `Secure` 标志；缺少该配置时 Cookie 会以不安全方式设置。
+- `DATABASE_URL` 使用 PostgreSQL 连接串；`.env.example` 中的 SQLite 默认值只用于本地开发。
+- 数据库迁移、备份与恢复均针对 `DATABASE_URL` 指向的实例执行。
+- 工作人员登录失败会按邮箱标识和客户端标识进行限流，失败记录以哈希形式保存，不保存明文邮箱和原始 IP。
+
 ## 2. 创建机构和工作人员
 
 下面的命令会通过交互提示输入密码，密码不会出现在命令行或日志中。

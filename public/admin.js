@@ -196,9 +196,9 @@ function populateVersion(version) {
     const modeContent = body[mode] || {};
     document.querySelector(`[data-mode="${mode}"][data-field="title"]`).value = modeContent.title || "";
     document.querySelector(`[data-mode="${mode}"][data-field="body"]`).value = modeContent.body || "";
+    document.querySelector(`[data-mode="${mode}"][data-field="suggested-questions"]`).value =
+      (modeContent.suggested_questions || []).join(", ");
   }
-  const publicMode = body.public || {};
-  document.querySelector("#suggested-questions").value = (publicMode.suggested_questions || []).join(", ");
   document.querySelector("#contains-ai").checked = Boolean(version.contains_ai_draft);
 }
 
@@ -500,7 +500,9 @@ function versionBody() {
     body[mode] = {
       title,
       body: text,
-      suggested_questions: parseCommaList(document.querySelector("#suggested-questions").value),
+      suggested_questions: parseCommaList(
+        document.querySelector(`[data-mode="${mode}"][data-field="suggested-questions"]`).value,
+      ),
     };
   }
   return body;

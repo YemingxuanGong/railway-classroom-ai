@@ -2,21 +2,24 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import hmac
 import os
 from dataclasses import dataclass
-from datetime import timezone
+from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response, status
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.platform.db import get_session
 from app.platform.models import (
+    AuditLog,
     ContentVersion,
     Exhibit,
     Exhibition,
+    LoginAttempt,
     Membership,
     Organization,
     SourceRecord,
@@ -60,6 +63,9 @@ from app.platform.dependencies import get_current_staff, require_roles
 
 SESSION_COOKIE_NAME = "rca_session"
 SESSION_MAX_AGE_SECONDS = 8 * 60 * 60
+LOGIN_FAILURE_LIMIT = 5
+LOGIN_WINDOW_SECONDS = 15 * 60
+LOGIN_RETRY_AFTER_SECONDS = 15 * 60
 _DUMMY_PASSWORD_HASH = hash_password("railway-classroom-invalid-password")
 
 router = APIRouter(prefix="/api/staff", tags=["工作人员认证"])
@@ -81,6 +87,44 @@ def _aware_utc(value):
 
 def _is_production() -> bool:
     return os.getenv("APP_ENV", "").strip().lower() == "production"
+
+
+def _identity_hash(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _client_identity(request: Request) -> str:
+    client_host = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get("user-agent", "")
+    return _identity_hash(f"{client_host}|{user_agent}")
+
+
+def _login_is_throttled(db: Session, email_hash: str, client_hash: str) -> bool:
+    cutoff = utcnow() - timedelta(seconds=LOGIN_WINDOW_SECONDS)
+    failures = (
+        db.query(LoginAttempt)
+        .filter(
+            or_(
+                LoginAttempt.email_hash == email_hash,
+                LoginAttempt.client_hash == client_hash,
+            ),
+            LoginAttempt.succeeded.is_(False),
+            LoginAttempt.created_at >= cutoff,
+        )
+        .count()
+    )
+    return failures >= LOGIN_FAILURE_LIMIT
+
+
+def _record_login_attempt(db: Session, email_hash: str, client_hash: str, succeeded: bool) -> None:
+    db.add(
+        LoginAttempt(
+            email_hash=email_hash,
+            client_hash=client_hash,
+            succeeded=succeeded,
+        )
+    )
+    db.flush()
 
 
 def _membership_summaries(db: Session, user_id: str) -> list[StaffMembershipSummary]:
@@ -144,12 +188,24 @@ def _auth_response(db: Session, user: User, csrf_token: str) -> StaffAuthRespons
 @router.post("/auth/login", response_model=StaffAuthResponse)
 def login(
     payload: StaffLoginRequest,
+    request: Request,
     response: Response,
     db: Session = Depends(get_session),
 ) -> StaffAuthResponse:
     """校验邮箱密码并设置工作人员会话 Cookie。"""
 
     normalized_email = payload.email.lower()
+    email_hash = _identity_hash(normalized_email)
+    client_hash = _client_identity(request)
+    if _login_is_throttled(db, email_hash, client_hash):
+        _record_login_attempt(db, email_hash, client_hash, succeeded=False)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="尝试次数过多，请稍后再试",
+            headers={"Retry-After": str(LOGIN_RETRY_AFTER_SECONDS)},
+        )
+
     user = (
         db.query(User)
         .filter(func.lower(User.email) == normalized_email)
@@ -158,8 +214,11 @@ def login(
     encoded = user.password_hash if user is not None else _DUMMY_PASSWORD_HASH
     valid_password = verify_password(payload.password, encoded)
     if user is None or not user.active or not valid_password:
+        _record_login_attempt(db, email_hash, client_hash, succeeded=False)
+        db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="邮箱或密码不正确")
 
+    _record_login_attempt(db, email_hash, client_hash, succeeded=True)
     raw_token, staff_session = create_staff_session(db, user.id)
     db.commit()
     response.set_cookie(
@@ -253,6 +312,35 @@ def _source_out(source: SourceRecord) -> SourceOut:
     )
 
 
+def _version_edit_metadata(
+    version: ContentVersion,
+    payload: UpdateVersionRequest,
+    previous_body: dict,
+    previous_sources: list[str],
+    previous_contains_ai: bool,
+) -> dict:
+    after_body = payload.body_json.model_dump()
+    source_ids = payload.source_ids
+    after_sources = previous_sources if source_ids is None else sorted(set(source_ids))
+    changed_fields: list[str] = []
+    for mode in ("public", "student", "advanced", "teacher"):
+        before_mode = previous_body.get(mode) or {}
+        after_mode = after_body.get(mode) or {}
+        for field in ("title", "body"):
+            if before_mode.get(field, "") != after_mode.get(field, ""):
+                changed_fields.append(f"{mode}.{field}")
+        if before_mode.get("suggested_questions", []) != after_mode.get("suggested_questions", []):
+            changed_fields.append(f"{mode}.suggested_questions")
+
+    return {
+        "body_before": previous_body,
+        "body_after": after_body,
+        "changed_fields": changed_fields,
+        "contains_ai_draft": {"before": previous_contains_ai, "after": payload.contains_ai_draft},
+        "sources": {"before": previous_sources, "after": after_sources},
+    }
+
+
 @router.get("/orgs/{slug}/exhibitions", response_model=list[ExhibitionOut])
 def list_exhibitions(
     context=Depends(get_current_staff),
@@ -344,6 +432,9 @@ def update_version(
         version = get_version_for_org(db, context.organization.id, version_id)
         if version.state != "draft":
             raise InvalidTransition("只有草稿状态可以编辑")
+        previous_body = copy.deepcopy(version.body_json or {})
+        previous_sources = sorted(source.id for source in version.sources)
+        previous_contains_ai = version.contains_ai_draft
         version.body_json = payload.body_json.model_dump()
         version.contains_ai_draft = payload.contains_ai_draft
         if payload.source_ids is not None:
@@ -353,6 +444,22 @@ def update_version(
                 context.organization.id,
                 payload.source_ids,
             )
+        db.add(
+            AuditLog(
+                organization_id=context.organization.id,
+                actor_id=context.user.id,
+                entity_type="content_version",
+                entity_id=version.id,
+                action="edit_draft",
+                metadata_json=_version_edit_metadata(
+                    version,
+                    payload,
+                    previous_body,
+                    previous_sources,
+                    previous_contains_ai,
+                ),
+            )
+        )
         db.commit()
         db.refresh(version)
         return _version_out(version)

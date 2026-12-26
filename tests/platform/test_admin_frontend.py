@@ -63,6 +63,29 @@ def test_admin_script_uses_catalog_endpoints_and_source_checkboxes():
     assert 'transition("revise"' in script
 
 
+def test_admin_workspace_keeps_four_mode_questions_separate():
+    client = TestClient(app)
+    page = client.get("/admin").text
+    script = client.get("/admin.js").text
+
+    for mode in ("public", "student", "advanced", "teacher"):
+        assert f'data-mode="{mode}" data-field="suggested-questions"' in page
+    assert 'id="suggested-questions"' not in page
+    assert 'data-field="suggested-questions"' in script
+    assert "suggested_questions: parseCommaList(" in script
+
+
+def test_env_example_and_runbook_document_production_config():
+    root = Path(__file__).resolve().parents[2]
+    env_example = (root / ".env.example").read_text(encoding="utf-8")
+    runbook = (root / "docs" / "exhibition-admin-runbook.md").read_text(encoding="utf-8")
+
+    assert "APP_ENV=" in env_example
+    assert "DATABASE_URL=" in env_example
+    assert "APP_ENV=production" in runbook
+    assert "DATABASE_URL" in runbook
+
+
 def test_admin_runbook_matches_catalog_selector_workflow():
     runbook = (
         Path(__file__).resolve().parents[2] / "docs" / "exhibition-admin-runbook.md"
