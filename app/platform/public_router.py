@@ -179,6 +179,13 @@ def ask_public_exhibit(
     model: ChatModel | None = Depends(get_public_model),
     quota: DatabaseQuotaGate = Depends(get_public_quota),
 ) -> PublicAskResponse:
+    try:
+        published_view = get_published_exhibit(
+            db, payload.org_slug, payload.exhibit_slug
+        )
+    except PublishedExhibitNotFound as exc:
+        raise HTTPException(status_code=404, detail="展项不存在或尚未发布") from exc
+
     _check_rate(request, db, "retrieval")
     result = answer_public_question(
         db,
@@ -193,15 +200,7 @@ def ask_public_exhibit(
         anonymous_ai_gate=lambda: _check_rate(request, db, "ai"),
     )
 
-    organization = None
-    if result.evidence:
-        # 公共问答只允许已发布资料的来源；通过展项发布视图解析机构，避免信任客户端。
-        try:
-            organization = get_published_exhibit(
-                db, payload.org_slug, payload.exhibit_slug
-            ).organization
-        except PublishedExhibitNotFound:
-            organization = None
+    organization = published_view.organization
 
     evidence: list[PublicEvidence] = []
     for index, result_item in enumerate(result.evidence, start=1):

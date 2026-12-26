@@ -153,6 +153,22 @@ def test_model_unavailable_does_not_consume_anonymous_ai_rate_gate(public_api, m
     assert actions == ["retrieval"]
 
 
+def test_ask_for_unknown_or_unpublished_exhibit_returns_404_before_rate_or_model(public_api):
+    client, _, _ = public_api
+
+    response = client.post(
+        "/api/public/ask",
+        json={
+            "org_slug": "missing-org",
+            "exhibit_slug": "missing-exhibit",
+            "mode": "public",
+            "question": "这是什么？",
+        },
+    )
+
+    assert response.status_code == 404
+
+
 def test_invalid_feedback_target_returns_404(public_api):
     client, _, _ = public_api
     response = client.post(
