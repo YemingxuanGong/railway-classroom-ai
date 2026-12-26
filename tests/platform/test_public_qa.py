@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from app.corpus import Passage
-from app.llm import ModelRequestError
+from app.llm import ModelNotConfigured, ModelRequestError
 from app.platform.models import (
     ContentVersion,
     Exhibit,
@@ -10,6 +10,7 @@ from app.platform.models import (
     Zone,
 )
 from app.platform.public_qa import EvidencePlan, VisitorQuestion, answer_public_question
+from app.platform.public_models import AnswerRecord, UsageCounter
 from app.retrieval import SearchResult
 
 
@@ -25,11 +26,19 @@ def _passage(text="我国铁路采用的标准轨距是1435毫米。"):
     )
 
 
-def _plan(evidence=None, scope="exhibit", organization_id="org-1"):
+def _plan(
+    evidence=None,
+    scope="exhibit",
+    organization_id="org-1",
+    exhibit_id="exhibit-1",
+    content_version_id="version-1",
+):
     return EvidencePlan(
         scope=scope,
         evidence=tuple(evidence or [SearchResult(_passage(), 1.0, ("标准轨距",))]),
         organization_id=organization_id,
+        exhibit_id=exhibit_id,
+        content_version_id=content_version_id,
     )
 
 
@@ -54,8 +63,10 @@ class FakeQuota:
     def __init__(self, allow=True):
         self.allow = allow
         self.reservations = []
+        self.calls = 0
 
     def reserve_ai_call(self, db, organization_id):
+        self.calls += 1
         if not self.allow:
             return None
         reservation = FakeReservation()
@@ -138,6 +149,8 @@ def test_answered_question_saves_short_lived_answer_record(db_session, monkeypat
             scope="exhibit",
             evidence=(SearchResult(passage, 1.0, ("标准轨距",)),),
             organization_id=organization.id,
+            exhibit_id=exhibit.id,
+            content_version_id=version.id,
         ),
     )
     model = FakeModel()
@@ -155,6 +168,50 @@ def test_answered_question_saves_short_lived_answer_record(db_session, monkeypat
     assert result.citation_ids == ("E1",)
     assert result.evidence
     assert quota.reservations[0].consumed is True
+    answer = db_session.query(AnswerRecord).one()
+    usage = db_session.query(UsageCounter).one()
+    assert answer.exhibit_id == exhibit.id
+    assert answer.content_version_id == version.id
+    assert usage.retrieval_calls == 1
+    assert usage.ai_calls == 1
+
+
+def test_collection_fallback_answer_is_attributed_to_requested_exhibit(
+    db_session, monkeypatch
+):
+    organization, exhibit, version = _published_exhibit(db_session)
+    fallback_passage = Passage(
+        id="published:other-exhibit:other-version:public",
+        document_id="other-exhibit",
+        document_title="其他展项",
+        title="大众讲解",
+        category="展项讲解",
+        text="我国铁路采用的标准轨距是1435毫米。",
+        source_ids=("source-2",),
+    )
+    monkeypatch.setattr(
+        "app.platform.public_qa.plan_evidence",
+        lambda _db, question: EvidencePlan(
+            scope="collection",
+            evidence=(SearchResult(fallback_passage, 1.0, ("标准轨距",)),),
+            organization_id=organization.id,
+            exhibit_id=exhibit.id,
+            content_version_id=version.id,
+        ),
+    )
+
+    answer_public_question(
+        db_session,
+        VisitorQuestion("demo", "pantograph", "public", "标准轨距是多少？"),
+        FakeModel(),
+        FakeQuota(),
+    )
+
+    answer = db_session.query(AnswerRecord).one()
+    assert answer.exhibit_id == exhibit.id
+    assert answer.content_version_id == version.id
+    stored_evidence = answer.evidence_json[0]
+    assert stored_evidence["document_id"] == "other-exhibit"
 
 
 def test_model_failure_preserves_evidence_and_releases_reservation(db_session, monkeypatch):
@@ -179,6 +236,48 @@ def test_model_failure_preserves_evidence_and_releases_reservation(db_session, m
     assert quota.reservations[0].released is True
 
 
+def test_missing_model_does_not_reserve_quota(db_session, monkeypatch):
+    organization = _organization(db_session)
+    monkeypatch.setattr(
+        "app.platform.public_qa.plan_evidence",
+        lambda _db, question: _plan(organization_id=organization.id),
+    )
+    quota = FakeQuota()
+
+    result = answer_public_question(
+        db_session,
+        VisitorQuestion("demo", "pantograph", "public", "标准轨距是多少？"),
+        None,
+        quota,
+    )
+
+    assert result.status == "model_unavailable"
+    assert quota.calls == 0
+    assert db_session.query(UsageCounter).one().retrieval_calls == 1
+
+
+def test_not_configured_model_releases_reservation(db_session, monkeypatch):
+    organization = _organization(db_session)
+    monkeypatch.setattr(
+        "app.platform.public_qa.plan_evidence",
+        lambda _db, question: _plan(organization_id=organization.id),
+    )
+    quota = FakeQuota()
+
+    result = answer_public_question(
+        db_session,
+        VisitorQuestion("demo", "pantograph", "public", "标准轨距是多少？"),
+        FakeModel(error=ModelNotConfigured("not configured")),
+        quota,
+    )
+
+    assert result.status == "model_unavailable"
+    assert quota.reservations[0].released is True
+    usage = db_session.query(UsageCounter).one()
+    assert usage.retrieval_calls == 1
+    assert usage.ai_calls == 0
+
+
 def test_invalid_citation_hides_answer_and_consumes_call(db_session, monkeypatch):
     organization = _organization(db_session)
     monkeypatch.setattr(
@@ -200,6 +299,9 @@ def test_invalid_citation_hides_answer_and_consumes_call(db_session, monkeypatch
     assert result.status == "unverified"
     assert result.answer is None
     assert quota.reservations[0].consumed is True
+    usage = db_session.query(UsageCounter).one()
+    assert usage.retrieval_calls == 1
+    assert usage.ai_calls == 1
 
 
 def test_quota_exhausted_never_calls_model(db_session, monkeypatch):
@@ -261,3 +363,6 @@ def test_no_evidence_returns_insufficient_without_model(db_session, monkeypatch)
 
     assert result.status == "insufficient_evidence"
     assert model.calls == 0
+    usage = db_session.query(UsageCounter).one()
+    assert usage.retrieval_calls == 1
+    assert usage.no_result_count == 1
