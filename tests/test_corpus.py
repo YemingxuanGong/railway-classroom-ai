@@ -6,7 +6,7 @@ def test_corpus_contains_project_categories_and_source_metadata() -> None:
 
     categories = {passage.category for passage in corpus.passages}
     assert {"机车", "车站", "铁路历史", "安全知识"} <= categories
-    assert len(corpus.passages) >= 6
+    assert len(corpus.passages) >= 20
     assert all(passage.source_ids for passage in corpus.passages)
     assert all(
         source_id in corpus.sources

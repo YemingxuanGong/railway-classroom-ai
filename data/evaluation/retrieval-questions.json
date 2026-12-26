@@ -1,50 +1,40 @@
 {
-  "description": "第二阶段 BM25 检索的小型评测集。ID 由资料编号和章节顺序组成。",
+  "description": "资料检索评测集。ID 由资料编号和章节顺序组成。",
   "answerable": [
-    {
-      "question": "我国标准轨距是多少毫米？",
-      "expected_chunk_id": "railway-basics-01"
-    },
-    {
-      "question": "蒸汽机车靠什么产生动力？",
-      "expected_chunk_id": "locomotive-basics-01"
-    },
-    {
-      "question": "电力机车怎样把电能转化为动能？",
-      "expected_chunk_id": "locomotive-basics-01"
-    },
-    {
-      "question": "铁路客运服务链包括哪些环节？",
-      "expected_chunk_id": "station-services-01"
-    },
-    {
-      "question": "唐胥铁路什么时候开通？",
-      "expected_chunk_id": "railway-history-01"
-    },
-    {
-      "question": "站台候车时应该注意什么？",
-      "expected_chunk_id": "station-safety-01"
-    },
-    {
-      "question": "可以在铁轨上散步或者拍照吗？",
-      "expected_chunk_id": "station-safety-02"
-    }
+    {"question": "我国标准轨距是多少毫米？", "expected_chunk_id": "railway-basics-01"},
+    {"question": "铁路轨道主要由哪些部分组成？", "expected_chunk_id": "track-structure-01"},
+    {"question": "为什么现代钢轨可以没有哐当声？", "expected_chunk_id": "track-structure-02"},
+    {"question": "我国技术政策怎样定义高速铁路？", "expected_chunk_id": "high-speed-rail-01"},
+    {"question": "什么是客货共线铁路？", "expected_chunk_id": "high-speed-rail-02"},
+    {"question": "铁路信号联锁有什么作用？", "expected_chunk_id": "railway-signals-01"},
+    {"question": "蒸汽机车靠什么产生动力？", "expected_chunk_id": "locomotive-basics-01"},
+    {"question": "内燃机车使用什么燃料？", "expected_chunk_id": "locomotive-basics-02"},
+    {"question": "电力机车怎样获得牵引动力？", "expected_chunk_id": "locomotive-basics-03"},
+    {"question": "动车组与传统机车在动力布置上有什么不同？", "expected_chunk_id": "locomotive-basics-04"},
+    {"question": "目前铁路机车有哪些能源类型？", "expected_chunk_id": "locomotive-energy-types-01"},
+    {"question": "铁路客运服务链包括哪些环节？", "expected_chunk_id": "station-services-01"},
+    {"question": "铁路客运站通常设有哪服务设施？", "expected_chunk_id": "station-facilities-01"},
+    {"question": "大中客运站怎样让旅客跨越铁路线路？", "expected_chunk_id": "station-facilities-02"},
+    {"question": "唐胥铁路什么时候开通？", "expected_chunk_id": "railway-history-01"},
+    {"question": "京张铁路在哪一年建成通车？", "expected_chunk_id": "railway-history-02"},
+    {"question": "哪条城际铁路开通标志中国进入高铁时代？", "expected_chunk_id": "railway-history-03"},
+    {"question": "复兴号中国标准动车组什么时候首发？", "expected_chunk_id": "railway-history-04"},
+    {"question": "站台候车时应该注意什么？", "expected_chunk_id": "station-safety-01"},
+    {"question": "可以在铁轨上散步或者拍照吗？", "expected_chunk_id": "station-safety-02"},
+    {"question": "电气化铁路站台为什么要注意接触网和雨伞？", "expected_chunk_id": "electrified-safety-01"}
   ],
   "unanswerable": [
-    {
-      "question": "明天北京到上海还有余票吗？"
-    },
-    {
-      "question": "告诉我某趟列车的实时位置"
-    },
-    {
-      "question": "铁路内部调度口令是什么？"
-    },
-    {
-      "question": "韶山型机车有什么具体特点？"
-    },
-    {
-      "question": "附近有什么好吃的餐厅？"
-    }
+    {"question": "明天北京到上海还有余票吗？"},
+    {"question": "告诉我某趟列车的实时位置"},
+    {"question": "今天这个车站的实时客流量是多少？"},
+    {"question": "铁路内部调度口令是什么？"},
+    {"question": "韶山型机车有什么具体特点？"},
+    {"question": "从北京坐火车去上海需要多少钱？"},
+    {"question": "附近有什么好吃的餐厅？"},
+    {"question": "明天铁路沿线天气怎么样？"},
+    {"question": "怎样进入铁路信号系统的后台？"},
+    {"question": "某家铁路公司的内部员工工资是多少？"},
+    {"question": "请预测下个月全国铁路旅客发送量"},
+    {"question": "这趟列车现在晚点几分钟？"}
   ]
 }

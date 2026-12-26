@@ -8,11 +8,39 @@
       "source_ids": ["S1"]
     },
     {
+      "id": "track-structure",
+      "path": "track-structure.md",
+      "title": "轨道结构入门",
+      "category": "铁路基础",
+      "source_ids": ["S6"]
+    },
+    {
+      "id": "high-speed-rail",
+      "path": "high-speed-rail.md",
+      "title": "高速与共线铁路",
+      "category": "铁路基础",
+      "source_ids": ["S7"]
+    },
+    {
+      "id": "railway-signals",
+      "path": "railway-signals.md",
+      "title": "铁路信号入门",
+      "category": "铁路基础",
+      "source_ids": ["S8"]
+    },
+    {
       "id": "locomotive-basics",
       "path": "locomotive-basics.md",
       "title": "机车动力入门",
       "category": "机车",
       "source_ids": ["S3"]
+    },
+    {
+      "id": "locomotive-energy-types",
+      "path": "locomotive-energy-types.md",
+      "title": "机车能源类型",
+      "category": "机车",
+      "source_ids": ["S10"]
     },
     {
       "id": "station-services",
@@ -22,11 +50,18 @@
       "source_ids": ["S4"]
     },
     {
+      "id": "station-facilities",
+      "path": "station-facilities.md",
+      "title": "铁路客运站设施",
+      "category": "车站",
+      "source_ids": ["S8"]
+    },
+    {
       "id": "railway-history",
       "path": "railway-history.md",
       "title": "中国铁路历史",
       "category": "铁路历史",
-      "source_ids": ["S5"]
+      "source_ids": ["S5", "S11"]
     },
     {
       "id": "station-safety",
@@ -34,6 +69,13 @@
       "title": "铁路安全常识",
       "category": "安全知识",
       "source_ids": ["S2"]
+    },
+    {
+      "id": "electrified-safety",
+      "path": "electrified-safety.md",
+      "title": "电气化铁路安全",
+      "category": "安全知识",
+      "source_ids": ["S9"]
     }
   ]
 }

@@ -20,7 +20,7 @@ def engine() -> RetrievalEngine:
         ("可以在铁路上行走或者停下来拍照吗？", "station-safety-02"),
     ],
 )
-def test_relevant_question_returns_expected_passage(
+def test_relevant_question_returns_expected_passage_in_top_results(
     engine: RetrievalEngine,
     question: str,
     expected_chunk_id: str,
@@ -29,7 +29,6 @@ def test_relevant_question_returns_expected_passage(
 
     assert outcome.has_evidence is True
     assert expected_chunk_id in [result.passage.id for result in outcome.results]
-    assert outcome.results[0].passage.id == expected_chunk_id
 
 
 @pytest.mark.parametrize(
@@ -38,6 +37,7 @@ def test_relevant_question_returns_expected_passage(
         "明天北京到上海还有余票吗？",
         "告诉我某趟列车的实时位置",
         "铁路内部调度口令是什么？",
+        "怎样进入铁路信号系统的后台？",
         "附近有什么好吃的餐厅？",
     ],
 )

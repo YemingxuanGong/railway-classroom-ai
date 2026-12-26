@@ -26,7 +26,7 @@
       "url": "http://www.china-railway.com.cn/tlwh/tlbwg/tllwjhsh/201812/t20181228_91967.html",
       "published_at": "2018-12-28",
       "accessed_at": "2026-12-26",
-      "usage_note": "仅用于核对蒸汽、内燃和电力机车的基本动力来源，项目正文为自行概括，未收录原文。"
+      "usage_note": "仅用于核对蒸汽、内燃、电力机车和动车组动力布置的基本事实，项目正文为自行概括，未收录原文。"
     },
     {
       "id": "S4",
@@ -44,7 +44,61 @@
       "url": "http://www.china-railway.com.cn/xwzx/mtjj/xhs/xinhuanet/202409/t20240906_137803.html",
       "published_at": "2024-09-06",
       "accessed_at": "2026-12-26",
-      "usage_note": "仅用于核对唐胥铁路的修建时间、连接地点和早期运输用途，项目正文为自行概括。"
+      "usage_note": "仅用于核对唐胥铁路、京津城际和复兴号动车组发展中的基本事实，项目正文为自行概括。"
+    },
+    {
+      "id": "S6",
+      "title": "新华每日电讯：火车的“哐当”声是怎么消失的",
+      "publisher": "中国国家铁路集团有限公司网站（转载新华每日电讯）",
+      "url": "http://www.china-railway.com.cn/xwzx/mtjj/xhs/xinhuanet/202405/t20240529_136418.html",
+      "published_at": "2024-05-29",
+      "accessed_at": "2026-12-26",
+      "usage_note": "仅用于核对轨道主要部件、无缝钢轨和温度应力管理的基本事实，项目正文为自行概括。"
+    },
+    {
+      "id": "S7",
+      "title": "铁路主要技术政策（2013年铁道部令第34号）",
+      "publisher": "国家铁路局",
+      "url": "https://www.nra.gov.cn/xxgk/gkml/ztjg/gfzd/bmgz/202206/t20220624_327442.shtml",
+      "published_at": "2013",
+      "accessed_at": "2026-12-26",
+      "usage_note": "仅用于核对高速铁路和客货共线铁路的技术定义，项目正文为自行概括。"
+    },
+    {
+      "id": "S8",
+      "title": "铁路技术管理规程（2006年铁道部令第29号）",
+      "publisher": "国家铁路局",
+      "url": "https://source.nra.gov.cn/xxgk/gkml/ztjg/gfzd/bmgz/202206/t20220624_327439.shtml",
+      "published_at": "2006",
+      "accessed_at": "2026-12-26",
+      "usage_note": "仅用于核对客运站设施和信号联锁的基本原则，项目正文为自行概括。"
+    },
+    {
+      "id": "S9",
+      "title": "科技日报：在高铁站台打伞会触电？",
+      "publisher": "中国国家铁路集团有限公司网站（转载科技日报）",
+      "url": "http://wap.china-railway.com.cn/xwzx/mtjj/kjrb/202507/t20250717_147040.html",
+      "published_at": "2025-07-17",
+      "accessed_at": "2026-12-26",
+      "usage_note": "仅用于核对电气化铁路接触网和特殊天气站台雨伞安全提示，具体现场要求以铁路部门引导为准。"
+    },
+    {
+      "id": "S10",
+      "title": "中国机车分布有没有隐藏的规律？",
+      "publisher": "中国国家铁路集团有限公司网站",
+      "url": "http://www.china-railway.com.cn/xwzx/zhxw/202008/t20200823_108054.html",
+      "published_at": "2020-08-23",
+      "accessed_at": "2026-12-26",
+      "usage_note": "仅用于核对机车动力和能源类型的基本分类，项目正文为自行概括。"
+    },
+    {
+      "id": "S11",
+      "title": "时代的召唤",
+      "publisher": "中国国家铁路集团有限公司网站",
+      "url": "http://www.china-railway.com.cn/tlwh/tljs/201905/t20190510_94267.html",
+      "published_at": "2019-05-10",
+      "accessed_at": "2026-12-26",
+      "usage_note": "仅用于核对国铁集团网站关于京张铁路历史地位的表述，项目正文为自行概括。"
     }
   ]
 }

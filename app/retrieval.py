@@ -19,6 +19,12 @@ from app.corpus import Passage
 jieba.setLogLevel(logging.ERROR)
 
 TEXT_SEGMENT_PATTERN = re.compile(r"[\u4e00-\u9fffA-Za-z0-9]+")
+OUT_OF_SCOPE_PATTERN = re.compile(
+    r"余票|票价|实时(?:位置|客流|运行|状态|信息)|现在.*(?:位置|客流|晚点)|"
+    r"晚点几分钟|明天.*(?:票|余票)|内部(?:调度|口令|数据|接口|操作|工资|薪资)|"
+    r"系统.*后台|进入.*后台|侵入|入侵|绕过.*限制|非公开|"
+    r"预测.*(?:旅客发送量|客流量)|明天.*天气|实时天气"
+)
 
 # 停用词只去掉虚词和常见提问词，保留能够表达铁路主题的名词与动词。
 STOP_WORDS = frozenset(
@@ -153,6 +159,10 @@ class RetrievalEngine:
 
         if top_k < 1:
             raise ValueError("top_k 必须大于 0")
+
+        # 票务、实时运行、内部数据、天气和系统入侵不属于本知识库范围。
+        if OUT_OF_SCOPE_PATTERN.search(question):
+            return RetrievalOutcome(question=question, results=())
 
         query_tokens = tokenize(question)
         unique_query_tokens = tuple(dict.fromkeys(query_tokens))
