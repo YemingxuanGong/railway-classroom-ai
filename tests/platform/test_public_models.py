@@ -170,3 +170,94 @@ def test_anonymous_throttle_unique_per_hash_and_window(db_session):
 
     with pytest.raises(IntegrityError):
         db_session.commit()
+
+
+def test_answer_rejects_exhibit_and_version_from_different_organization(db_session):
+    organization_a, exhibit_a, version_a = _seed_exhibit_tree(db_session)
+
+    organization_b = Organization(slug="org-2", name="机构 2")
+    db_session.add(organization_b)
+    db_session.flush()
+    exhibition_b = Exhibition(organization_id=organization_b.id, slug="exhibition-2", title="测试展 2")
+    db_session.add(exhibition_b)
+    db_session.flush()
+    zone_b = Zone(
+        organization_id=organization_b.id,
+        exhibition_id=exhibition_b.id,
+        slug="zone-2",
+        title="测试展区 2",
+    )
+    db_session.add(zone_b)
+    db_session.flush()
+    exhibit_b = Exhibit(organization_id=organization_b.id, zone_id=zone_b.id, slug="exhibit-2", title="测试展项 2")
+    db_session.add(exhibit_b)
+    db_session.flush()
+    version_b = ContentVersion(
+        organization_id=organization_b.id,
+        exhibit_id=exhibit_b.id,
+        version_number=1,
+        state="published",
+        body_json={"public": {"title": "讲解 2", "body": "正文 2", "suggested_questions": []}},
+        contains_ai_draft=False,
+        created_by="user-2",
+    )
+    db_session.add(version_b)
+    db_session.commit()
+
+    cross_org_answer = AnswerRecord(
+        organization_id=organization_a.id,
+        exhibit_id=exhibit_b.id,
+        content_version_id=version_b.id,
+        mode="public",
+        retrieval_scope="exhibit",
+        status="answered",
+        question_json={"text": "问题"},
+        answer_json={"text": "答案"},
+        evidence_json=[],
+        model_id="deepseek-flash",
+        prompt_version="v1",
+        expires_at=utcnow() + timedelta(hours=24),
+    )
+    db_session.add(cross_org_answer)
+
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+
+
+def test_feedback_rejects_answer_from_different_organization(db_session):
+    organization, exhibit, version = _seed_exhibit_tree(db_session)
+    answer = AnswerRecord(
+        organization_id=organization.id,
+        exhibit_id=exhibit.id,
+        content_version_id=version.id,
+        mode="public",
+        retrieval_scope="exhibit",
+        status="answered",
+        question_json={"text": "问题"},
+        answer_json={"text": "答案"},
+        evidence_json=[],
+        model_id="deepseek-flash",
+        prompt_version="v1",
+        expires_at=utcnow() + timedelta(hours=24),
+    )
+    db_session.add(answer)
+    db_session.flush()
+
+    other_organization = Organization(slug="org-3", name="机构 3")
+    db_session.add(other_organization)
+    db_session.commit()
+
+    cross_org_feedback = Feedback(
+        answer_id=answer.id,
+        organization_id=other_organization.id,
+        exhibit_id=exhibit.id,
+        content_version_id=version.id,
+        feedback_type="helpful",
+        comment="",
+        process_status="open",
+        expires_at=utcnow() + timedelta(days=90),
+    )
+    db_session.add(cross_org_feedback)
+
+    with pytest.raises(IntegrityError):
+        db_session.commit()

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.platform.db import Base
@@ -14,6 +14,19 @@ from app.platform.models import utcnow
 
 class AnswerRecord(Base):
     __tablename__ = "answer_records"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organization_id", "exhibit_id"],
+            ["exhibits.organization_id", "exhibits.id"],
+            name="fk_answer_record_same_org_exhibit",
+        ),
+        ForeignKeyConstraint(
+            ["organization_id", "content_version_id"],
+            ["content_versions.organization_id", "content_versions.id"],
+            name="fk_answer_record_same_org_version",
+        ),
+        UniqueConstraint("organization_id", "id", name="uq_answer_record_org_id"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
@@ -33,6 +46,24 @@ class AnswerRecord(Base):
 
 class Feedback(Base):
     __tablename__ = "feedback"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organization_id", "exhibit_id"],
+            ["exhibits.organization_id", "exhibits.id"],
+            name="fk_feedback_same_org_exhibit",
+        ),
+        ForeignKeyConstraint(
+            ["organization_id", "content_version_id"],
+            ["content_versions.organization_id", "content_versions.id"],
+            name="fk_feedback_same_org_version",
+        ),
+        ForeignKeyConstraint(
+            ["organization_id", "answer_id"],
+            ["answer_records.organization_id", "answer_records.id"],
+            name="fk_feedback_same_org_answer",
+            ondelete="CASCADE",
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     answer_id: Mapped[str] = mapped_column(ForeignKey("answer_records.id", ondelete="CASCADE"), index=True)

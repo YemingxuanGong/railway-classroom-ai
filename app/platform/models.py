@@ -112,7 +112,10 @@ class Zone(Base):
 
 class Exhibit(Base):
     __tablename__ = "exhibits"
-    __table_args__ = (UniqueConstraint("organization_id", "slug", name="uq_exhibit_org_slug"),)
+    __table_args__ = (
+        UniqueConstraint("organization_id", "slug", name="uq_exhibit_org_slug"),
+        UniqueConstraint("organization_id", "id", name="uq_exhibit_org_id"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
@@ -153,6 +156,7 @@ class ContentVersion(Base):
     __tablename__ = "content_versions"
     __table_args__ = (
         UniqueConstraint("exhibit_id", "version_number", name="uq_content_version_exhibit_number"),
+        UniqueConstraint("organization_id", "id", name="uq_content_version_org_id"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
