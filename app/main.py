@@ -238,6 +238,27 @@ def home_page() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "index.html")
 
 
+@app.get("/admin", include_in_schema=False)
+def admin_page() -> FileResponse:
+    """返回不需要前端构建工具即可打开的展馆工作区。"""
+
+    return FileResponse(PUBLIC_DIR / "admin.html")
+
+
+@app.get("/admin.css", include_in_schema=False)
+def admin_stylesheet() -> FileResponse:
+    """提供展馆工作区样式。"""
+
+    return FileResponse(PUBLIC_DIR / "admin.css", media_type="text/css")
+
+
+@app.get("/admin.js", include_in_schema=False)
+def admin_script() -> FileResponse:
+    """提供展馆工作区脚本；该文件不包含模型密钥。"""
+
+    return FileResponse(PUBLIC_DIR / "admin.js", media_type="text/javascript")
+
+
 @app.get("/styles.css", include_in_schema=False)
 def stylesheet() -> FileResponse:
     """本地开发直接提供样式；Vercel 会从 public/ 目录通过 CDN 提供同一路径。"""

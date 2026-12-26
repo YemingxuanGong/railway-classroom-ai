@@ -1,0 +1,90 @@
+:root {
+  --ink: #172328;
+  --muted: #526168;
+  --paper: #f5f1e8;
+  --surface: #fffdf8;
+  --rail: #123c4a;
+  --signal: #e36a36;
+  --line: #d9d5ca;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  line-height: 1.6;
+}
+
+.shell {
+  width: min(980px, calc(100% - 32px));
+  margin: 32px auto 80px;
+}
+
+header h1 { margin-bottom: 4px; color: var(--rail); }
+
+.panel {
+  padding: 18px;
+  margin: 18px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+label {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+input, textarea, select {
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid #c8cfcd;
+  border-radius: 6px;
+  color: var(--ink);
+  background: white;
+  font: inherit;
+}
+
+textarea { min-height: 80px; resize: vertical; }
+
+button {
+  min-height: 36px;
+  margin-right: 8px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 6px;
+  color: white;
+  background: var(--rail);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+#submit-version-button, #approve-button { background: var(--signal); }
+
+.row {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.item {
+  padding: 10px 12px;
+  border-left: 4px solid var(--signal);
+  background: #f4f0e7;
+}
+
+#status-line { min-height: 24px; color: var(--muted); }

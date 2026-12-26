@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>铁路小课堂 · 展馆工作区</title>
+    <link rel="stylesheet" href="/admin.css" />
+    <script src="/admin.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <h1>展馆内容工作区</h1>
+        <p id="account-line">请登录工作人员账号</p>
+      </header>
+
+      <form id="staff-login-form" class="panel">
+        <h2>登录</h2>
+        <label>邮箱 <input id="login-email" type="email" autocomplete="username" required /></label>
+        <label>密码 <input id="login-password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit">登录</button>
+      </form>
+
+      <section id="workspace" class="panel" hidden>
+        <div class="row">
+          <label>当前机构
+            <select id="org-select"></select>
+          </label>
+          <button id="logout-button" type="button">退出</button>
+        </div>
+
+        <h2>展馆</h2>
+        <div id="exhibition-list" class="list"></div>
+
+        <h2>新建展项草稿</h2>
+        <form id="create-exhibit-form">
+          <label>展区 ID <input id="zone-id" required /></label>
+          <label>slug <input id="exhibit-slug" required /></label>
+          <label>标题 <input id="exhibit-title" required /></label>
+          <button type="submit">创建草稿</button>
+        </form>
+
+        <h2>资料来源</h2>
+        <form id="create-source-form">
+          <label>标题 <input id="source-title" required /></label>
+          <label>发布机构 <input id="source-publisher" required /></label>
+          <label>链接 <input id="source-url" type="url" required /></label>
+          <label>发布日期 <input id="source-published" required /></label>
+          <label>访问日期 <input id="source-accessed" required /></label>
+          <label>权利依据 <textarea id="source-rights" required></textarea></label>
+          <button type="submit">新增已审核来源</button>
+        </form>
+        <div id="source-list" class="list"></div>
+
+        <h2>内容版本</h2>
+        <form id="version-form">
+          <label>版本 ID <input id="version-id" required /></label>
+          <div class="modes">
+            <label>大众版标题 <input data-mode="public" data-field="title" /></label>
+            <label>大众版正文 <textarea data-mode="public" data-field="body"></textarea></label>
+            <label>学生版标题 <input data-mode="student" data-field="title" /></label>
+            <label>学生版正文 <textarea data-mode="student" data-field="body"></textarea></label>
+            <label>深入版标题 <input data-mode="advanced" data-field="title" /></label>
+            <label>深入版正文 <textarea data-mode="advanced" data-field="body"></textarea></label>
+            <label>教师版标题 <input data-mode="teacher" data-field="title" /></label>
+            <label>教师版正文 <textarea data-mode="teacher" data-field="body"></textarea></label>
+          </div>
+          <label>推荐问题（逗号分隔）<input id="suggested-questions" /></label>
+          <label>来源 ID（逗号分隔）<input id="source-ids" /></label>
+          <label>含 AI 草稿 <input id="contains-ai" type="checkbox" /></label>
+          <button type="button" id="save-version-button">保存草稿</button>
+          <button type="button" id="submit-version-button">提交审核</button>
+        </form>
+
+        <form id="review-form" class="panel">
+          <label>版本 ID <input id="review-version-id" required /></label>
+          <label>审核意见或撤回原因 <textarea id="review-text"></textarea></label>
+          <button type="button" id="approve-button">审核发布</button>
+          <button type="button" id="withdraw-button">撤回</button>
+          <button type="button" id="restore-button">恢复为新草稿</button>
+        </form>
+
+        <div id="content-versions" class="list"></div>
+      </section>
+
+      <p id="status-line" role="status"></p>
+    </main>
+  </body>
+</html>
