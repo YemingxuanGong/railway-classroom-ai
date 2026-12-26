@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>铁路小课堂 · 展馆工作区</title>
+    <link rel="stylesheet" href="/admin.css" />
+    <script src="/admin.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <h1>展馆内容工作区</h1>
+        <p id="account-line">请登录工作人员账号</p>
+        <p id="current-role-line"></p>
+      </header>
+
+      <form id="staff-login-form" class="panel">
+        <h2>登录</h2>
+        <label>邮箱 <input id="login-email" type="email" autocomplete="username" required /></label>
+        <label>密码 <input id="login-password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit">登录</button>
+      </form>
+
+      <section id="workspace" class="panel" hidden>
+        <div class="row">
+          <label>当前机构
+            <select id="org-select"></select>
+          </label>
+          <button id="logout-button" type="button">退出</button>
+        </div>
+
+        <h2>展馆与展区</h2>
+        <div class="catalog-grid">
+          <form id="exhibition-create-form" class="subpanel editor-only">
+            <h3>新建展馆</h3>
+            <label>展馆标识 <input id="exhibition-slug" required maxlength="80" /></label>
+            <label>展馆名称 <input id="exhibition-title" required maxlength="160" /></label>
+            <button type="submit">创建展馆</button>
+          </form>
+
+          <form id="zone-create-form" class="subpanel editor-only">
+            <h3>新建展区</h3>
+            <label>所属展馆 <select id="exhibition-select"></select></label>
+            <label>展区标识 <input id="zone-slug" required maxlength="80" /></label>
+            <label>展区名称 <input id="zone-title" required maxlength="160" /></label>
+            <button type="submit">创建展区</button>
+          </form>
+        </div>
+        <div id="exhibition-list" class="list"></div>
+
+        <h2>展项</h2>
+        <form id="create-exhibit-form" class="subpanel editor-only">
+          <label>所属展区 <select id="zone-select"></select></label>
+          <label>展项标识 <input id="exhibit-slug" required maxlength="80" /></label>
+          <label>展项名称 <input id="exhibit-title" required maxlength="160" /></label>
+          <button type="submit">创建展项草稿</button>
+        </form>
+        <div id="exhibit-list" class="list"></div>
+
+        <h2>资料来源</h2>
+        <form id="create-source-form" class="subpanel source-creator">
+          <p class="hint">来源创建后不可修改；审核员或机构负责人可直接录入已核对来源。</p>
+          <label>标题 <input id="source-title" required maxlength="240" /></label>
+          <label>发布机构 <input id="source-publisher" required maxlength="160" /></label>
+          <label>链接 <input id="source-url" type="url" required maxlength="2048" /></label>
+          <label>发布日期 <input id="source-published" required maxlength="40" /></label>
+          <label>访问日期 <input id="source-accessed" required maxlength="40" /></label>
+          <label>权利依据 <textarea id="source-rights" required minlength="2" maxlength="2000"></textarea></label>
+          <button type="submit">新增已审核来源</button>
+        </form>
+        <div id="source-list" class="list"></div>
+
+        <h2>内容版本</h2>
+        <div class="selector-row">
+          <label>当前展项 <select id="exhibit-select"></select></label>
+          <label>内容版本 <select id="version-select"></select></label>
+        </div>
+
+        <form id="version-form" class="subpanel">
+          <div class="modes">
+            <fieldset>
+              <legend>大众版</legend>
+              <label>标题 <input class="version-edit-input" data-mode="public" data-field="title" /></label>
+              <label>正文 <textarea class="version-edit-input" data-mode="public" data-field="body"></textarea></label>
+              <label>推荐问题（逗号分隔）
+                <input class="version-edit-input" data-mode="public" data-field="suggested-questions" />
+              </label>
+            </fieldset>
+            <fieldset>
+              <legend>学生版</legend>
+              <label>标题 <input class="version-edit-input" data-mode="student" data-field="title" /></label>
+              <label>正文 <textarea class="version-edit-input" data-mode="student" data-field="body"></textarea></label>
+              <label>推荐问题（逗号分隔）
+                <input class="version-edit-input" data-mode="student" data-field="suggested-questions" />
+              </label>
+            </fieldset>
+            <fieldset>
+              <legend>深入版</legend>
+              <label>标题 <input class="version-edit-input" data-mode="advanced" data-field="title" /></label>
+              <label>正文 <textarea class="version-edit-input" data-mode="advanced" data-field="body"></textarea></label>
+              <label>推荐问题（逗号分隔）
+                <input class="version-edit-input" data-mode="advanced" data-field="suggested-questions" />
+              </label>
+            </fieldset>
+            <fieldset>
+              <legend>教师版</legend>
+              <label>标题 <input class="version-edit-input" data-mode="teacher" data-field="title" /></label>
+              <label>正文 <textarea class="version-edit-input" data-mode="teacher" data-field="body"></textarea></label>
+              <label>推荐问题（逗号分隔）
+                <input class="version-edit-input" data-mode="teacher" data-field="suggested-questions" />
+              </label>
+            </fieldset>
+          </div>
+          <fieldset id="source-options" class="source-options editor-only">
+            <legend>已审核来源</legend>
+          </fieldset>
+          <label class="inline-check editor-only">
+            <input class="version-edit-input" id="contains-ai" type="checkbox" /> 含 AI 草稿
+          </label>
+          <div class="editor-only">
+            <button type="button" id="save-version-button">保存草稿</button>
+            <button type="button" id="submit-version-button">提交审核</button>
+          </div>
+        </form>
+
+        <form id="review-form" class="subpanel">
+          <label>审核意见或撤回原因 <textarea id="review-text" maxlength="500"></textarea></label>
+          <div class="reviewer-only">
+            <button type="button" id="approve-button">审核发布</button>
+            <button type="button" id="withdraw-button">撤回</button>
+          </div>
+          <div class="editor-only">
+            <button type="button" id="revise-button">从已发布版本创建修订</button>
+            <button type="button" id="restore-button">恢复为新草稿</button>
+          </div>
+        </form>
+
+        <div id="content-versions" class="list"></div>
+      </section>
+
+      <p id="status-line" role="status"></p>
+    </main>
+  </body>
+</html>

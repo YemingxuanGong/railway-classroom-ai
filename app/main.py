@@ -22,6 +22,8 @@ from app.documents import (
     user_inputs_to_passages,
 )
 from app.llm import ModelNotConfigured, ModelRequestError, create_model
+from app.platform.admin_catalog import router as admin_catalog_router
+from app.platform.admin_router import router as staff_auth_router
 from app.qa import QAService
 from app.retrieval import RetrievalEngine, SearchResult
 from app.schemas import (
@@ -72,6 +74,9 @@ app = FastAPI(
     description="铁路科普 AI 问答项目，提供 BM25 资料检索和有证据引用的兼容模型问答。",
     version="0.3.0-stage3",
 )
+
+app.include_router(staff_auth_router)
+app.include_router(admin_catalog_router)
 
 
 @lru_cache(maxsize=1)
@@ -233,6 +238,27 @@ def home_page() -> FileResponse:
     """返回无需前端构建工具即可打开的静态首页。"""
 
     return FileResponse(PUBLIC_DIR / "index.html")
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page() -> FileResponse:
+    """返回不需要前端构建工具即可打开的展馆工作区。"""
+
+    return FileResponse(PUBLIC_DIR / "admin.html")
+
+
+@app.get("/admin.css", include_in_schema=False)
+def admin_stylesheet() -> FileResponse:
+    """提供展馆工作区样式。"""
+
+    return FileResponse(PUBLIC_DIR / "admin.css", media_type="text/css")
+
+
+@app.get("/admin.js", include_in_schema=False)
+def admin_script() -> FileResponse:
+    """提供展馆工作区脚本；该文件不包含模型密钥。"""
+
+    return FileResponse(PUBLIC_DIR / "admin.js", media_type="text/javascript")
 
 
 @app.get("/styles.css", include_in_schema=False)

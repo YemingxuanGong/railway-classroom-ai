@@ -1,0 +1,103 @@
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+def test_admin_page_has_login_and_review_regions():
+    client = TestClient(app)
+
+    page = client.get("/admin")
+
+    assert page.status_code == 200
+    assert 'id="staff-login-form"' in page.text
+    assert 'id="content-versions"' in page.text
+
+
+def test_admin_assets_are_served_and_contain_no_secret_names():
+    client = TestClient(app)
+
+    css = client.get("/admin.css")
+    script = client.get("/admin.js")
+
+    assert css.status_code == 200
+    assert script.status_code == 200
+    assert "DeepSeek" not in script.text
+    assert "LLM_API_KEY" not in script.text
+
+
+def test_admin_page_uses_catalog_selectors_instead_of_manual_ids():
+    client = TestClient(app)
+    page = client.get("/admin").text
+
+    for selector_id in (
+        'id="exhibition-create-form"',
+        'id="exhibition-select"',
+        'id="zone-create-form"',
+        'id="zone-select"',
+        'id="exhibit-select"',
+        'id="version-select"',
+        'id="source-options"',
+    ):
+        assert selector_id in page
+
+    assert 'id="zone-id"' not in page
+    assert 'id="version-id"' not in page
+    assert 'id="review-version-id"' not in page
+    assert 'id="source-ids"' not in page
+    assert 'id="revise-button"' in page
+
+
+def test_admin_script_uses_catalog_endpoints_and_source_checkboxes():
+    client = TestClient(app)
+    script = client.get("/admin.js").text
+
+    assert "/exhibitions" in script
+    assert "/zones" in script
+    assert "/exhibits" in script
+    assert "/versions/" in script
+    assert "data-source-option" in script
+    assert "selectedVersionId" in script
+    assert "source-ids" not in script
+    assert 'transition("revise"' in script
+
+
+def test_admin_workspace_keeps_four_mode_questions_separate():
+    client = TestClient(app)
+    page = client.get("/admin").text
+    script = client.get("/admin.js").text
+
+    for mode in ("public", "student", "advanced", "teacher"):
+        assert f'data-mode="{mode}" data-field="suggested-questions"' in page
+    assert 'id="suggested-questions"' not in page
+    assert 'data-field="suggested-questions"' in script
+    assert "suggested_questions: parseCommaList(" in script
+
+
+def test_env_example_and_runbook_document_production_config():
+    root = Path(__file__).resolve().parents[2]
+    env_example = (root / ".env.example").read_text(encoding="utf-8")
+    runbook = (root / "docs" / "exhibition-admin-runbook.md").read_text(encoding="utf-8")
+
+    assert "APP_ENV=" in env_example
+    assert "DATABASE_URL=" in env_example
+    assert "APP_ENV=production" in runbook
+    assert "DATABASE_URL" in runbook
+
+
+def test_admin_runbook_matches_catalog_selector_workflow():
+    runbook = (
+        Path(__file__).resolve().parents[2] / "docs" / "exhibition-admin-runbook.md"
+    ).read_text(encoding="utf-8")
+
+    assert "展馆与展区" in runbook
+    assert "内容版本选择器" in runbook
+    assert "勾选已审核来源" in runbook
+    for obsolete_instruction in (
+        "填写展区 ID",
+        "用返回的版本 ID",
+        "填写版本 ID",
+        "绑定来源 ID",
+    ):
+        assert obsolete_instruction not in runbook
