@@ -78,6 +78,28 @@ def get_source_for_org(db: Session, organization_id: str, source_id: str) -> Sou
     return source
 
 
+def _validate_source_record(source: SourceRecord) -> None:
+    fields = {
+        "标题": source.title,
+        "发布机构": source.publisher,
+        "链接": source.url,
+        "发布日期": source.published_on,
+        "访问日期": source.accessed_on,
+        "权利依据": source.rights_basis,
+    }
+    for label, value in fields.items():
+        normalized = (value or "").strip()
+        if not normalized:
+            raise SourceReadinessError(f"资料来源{label}不能为空")
+        if label == "权利依据" and (
+            normalized in {"未知", "unknown"} or len(normalized) < 2
+        ):
+            raise SourceReadinessError("资料来源权利依据不明确，不能发布")
+    parsed_url = urlparse((source.url or "").strip())
+    if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+        raise SourceReadinessError("资料来源链接必须是有效的 http 或 https 地址")
+
+
 def _assert_role(db: Session, organization_id: str, user_id: str, allowed: set[str]) -> None:
     membership = (
         db.query(Membership)
@@ -116,25 +138,73 @@ def validate_sources_ready(db: Session, version: ContentVersion) -> None:
     if not version.sources:
         raise SourceReadinessError("发布内容至少需要一个资料来源")
     for source in version.sources:
-        fields = {
-            "标题": source.title,
-            "发布机构": source.publisher,
-            "链接": source.url,
-            "发布日期": source.published_on,
-            "访问日期": source.accessed_on,
-            "权利依据": source.rights_basis,
-        }
-        for label, value in fields.items():
-            normalized = (value or "").strip()
-            if not normalized:
-                raise SourceReadinessError(f"资料来源{label}不能为空")
-            if label == "权利依据" and (
-                normalized in {"未知", "unknown"} or len(normalized) < 2
-            ):
-                raise SourceReadinessError("资料来源权利依据不明确，不能发布")
-        parsed_url = urlparse((source.url or "").strip())
-        if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
-            raise SourceReadinessError("资料来源链接必须是有效的 http 或 https 地址")
+        _validate_source_record(source)
+
+
+def create_reviewed_source(
+    db: Session,
+    organization_id: str,
+    actor_id: str,
+    title: str,
+    publisher: str,
+    url: str,
+    published_on: str,
+    accessed_on: str,
+    rights_basis: str,
+) -> SourceRecord:
+    """审核员或机构负责人创建不可变的已审核来源记录。"""
+
+    _assert_role(db, organization_id, actor_id, {"owner", "reviewer"})
+    source = SourceRecord(
+        organization_id=organization_id,
+        title=title,
+        publisher=publisher,
+        url=url,
+        published_on=published_on,
+        accessed_on=accessed_on,
+        rights_basis=rights_basis,
+        review_state="approved",
+    )
+    _validate_source_record(source)
+    db.add(source)
+    db.flush()
+    _write_audit(
+        db,
+        organization_id,
+        actor_id,
+        "source_record",
+        source.id,
+        "create",
+        {"title": source.title},
+    )
+    db.commit()
+    return source
+
+
+def attach_approved_sources(
+    db: Session,
+    version: ContentVersion,
+    organization_id: str,
+    source_ids: list[str],
+) -> None:
+    """把本机构已审核来源绑定到当前草稿，由调用方统一提交事务。"""
+
+    unique_ids = list(dict.fromkeys(source_ids))
+    if len(unique_ids) > 30:
+        raise ValueError("单个版本最多绑定 30 个来源")
+    sources = (
+        db.query(SourceRecord)
+        .filter(
+            SourceRecord.organization_id == organization_id,
+            SourceRecord.id.in_(unique_ids),
+        )
+        .all()
+    )
+    if len(sources) != len(unique_ids):
+        raise ResourceNotFound("绑定列表中包含不存在的资料来源")
+    if any(source.review_state != "approved" for source in sources):
+        raise SourceReadinessError("只有审核通过的来源可以绑定到内容")
+    version.sources = sources
 
 
 def mark_conflicting_sources(

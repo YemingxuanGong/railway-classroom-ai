@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.platform.db import get_session
-from app.platform.models import StaffSession
+from app.platform.models import SourceRecord, StaffSession
 from app.platform.security import hash_password
 from tests.platform.factories import (
     create_pending_version_with_source,
@@ -193,7 +193,14 @@ def test_owner_can_create_draft_and_editor_can_update(api_client, db_session):
     update_response = api_client.put(
         f"/api/staff/orgs/{fixture.org.slug}/versions/{version_id}",
         headers={"X-CSRF-Token": editor_csrf},
-        json={"body_json": {"public": {"title": "新展项", "body": "这是公开讲解正文", "suggested_questions": ["这是什么？"]}}},
+        json={
+            "body_json": {
+                "public": {"title": "新展项", "body": "这是公开讲解正文", "suggested_questions": ["这是什么？"]},
+                "student": {"title": "新展项", "body": "学生正文", "suggested_questions": []},
+                "advanced": {"title": "新展项", "body": "深入正文", "suggested_questions": []},
+                "teacher": {"title": "新展项", "body": "教师正文", "suggested_questions": []},
+            }
+        },
     )
 
     assert update_response.status_code == 200
@@ -208,7 +215,14 @@ def test_published_version_cannot_be_edited_through_api(api_client, db_session):
     response = api_client.put(
         f"/api/staff/orgs/{fixture.org.slug}/versions/{version.id}",
         headers={"X-CSRF-Token": editor_csrf},
-        json={"body_json": {"public": {"title": "覆盖", "body": "不能修改已发布版本", "suggested_questions": []}}},
+        json={
+            "body_json": {
+                "public": {"title": "覆盖", "body": "不能修改已发布版本", "suggested_questions": []},
+                "student": {"title": "覆盖", "body": "不能修改已发布版本", "suggested_questions": []},
+                "advanced": {"title": "覆盖", "body": "不能修改已发布版本", "suggested_questions": []},
+                "teacher": {"title": "覆盖", "body": "不能修改已发布版本", "suggested_questions": []},
+            }
+        },
     )
 
     assert response.status_code == 409
@@ -245,4 +259,193 @@ def test_org_a_route_is_hidden_from_org_b_member(api_client, db_session):
     response = api_client.get(f"/api/staff/orgs/{a.org.slug}/exhibitions")
 
     assert response.status_code == 404
+
+
+def valid_source_payload():
+    return {
+        "title": "公开科普资料",
+        "publisher": "公开机构",
+        "url": "https://example.invalid/source",
+        "published_on": "2026-01-01",
+        "accessed_on": "2026-12-26",
+        "rights_basis": "项目自行概括公开资料，未收录原文",
+    }
+
+
+def test_editor_cannot_create_source(api_client, db_session):
+    fixture = seeded_identity(db_session)
+    csrf_token = _login_as(api_client, fixture.editor.email)
+
+    response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/sources",
+        headers={"X-CSRF-Token": csrf_token},
+        json=valid_source_payload(),
+    )
+
+    assert response.status_code == 403
+
+
+def test_reviewer_can_create_and_list_org_sources(api_client, db_session):
+    fixture = seeded_identity(db_session)
+    csrf_token = _login_as(api_client, fixture.reviewer.email)
+
+    create_response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/sources",
+        headers={"X-CSRF-Token": csrf_token},
+        json=valid_source_payload(),
+    )
+    assert create_response.status_code == 200
+    assert create_response.json()["review_state"] == "approved"
+
+    list_response = api_client.get(f"/api/staff/orgs/{fixture.org.slug}/sources")
+    assert list_response.status_code == 200
+    assert list_response.json()[0]["id"] == create_response.json()["id"]
+
+
+def test_cross_org_source_is_hidden_and_cannot_be_bound(api_client, db_session):
+    password_hash = hash_password("safe-password")
+    a = seed_org_roles(db_session, slug="source-org-a", password_hash=password_hash)
+    b = seed_org_roles(db_session, slug="source-org-b", password_hash=password_hash)
+
+    reviewer_a = _login_as(api_client, a.reviewer.email)
+    source_response = api_client.post(
+        f"/api/staff/orgs/{a.org.slug}/sources",
+        headers={"X-CSRF-Token": reviewer_a},
+        json=valid_source_payload(),
+    )
+    source_id = source_response.json()["id"]
+
+    _login_as(api_client, b.reviewer.email)
+    hidden_list = api_client.get(f"/api/staff/orgs/{b.org.slug}/sources")
+    assert source_id not in hidden_list.text
+
+    b_owner_csrf = _login_as(api_client, b.owner.email)
+    create_response = api_client.post(
+        f"/api/staff/orgs/{b.org.slug}/exhibits",
+        headers={"X-CSRF-Token": b_owner_csrf},
+        json={"zone_id": b.zone.id, "slug": "cross-source", "title": "跨机构来源测试"},
+    )
+    version_id = create_response.json()["id"]
+    bind_response = api_client.put(
+        f"/api/staff/orgs/{b.org.slug}/versions/{version_id}",
+        headers={"X-CSRF-Token": b_owner_csrf},
+        json={
+            "body_json": {
+                "public": {"title": "跨机构", "body": "正文", "suggested_questions": []},
+                "student": {"title": "跨机构", "body": "正文", "suggested_questions": []},
+                "advanced": {"title": "跨机构", "body": "正文", "suggested_questions": []},
+                "teacher": {"title": "跨机构", "body": "正文", "suggested_questions": []},
+            },
+            "source_ids": [source_id],
+        },
+    )
+    assert bind_response.status_code == 404
+
+
+def test_source_creation_rejects_invalid_url_and_placeholder_rights(api_client, db_session):
+    fixture = seeded_identity(db_session)
+    csrf_token = _login_as(api_client, fixture.reviewer.email)
+
+    invalid_url = valid_source_payload() | {"url": "ftp://example.invalid/source"}
+    url_response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/sources",
+        headers={"X-CSRF-Token": csrf_token},
+        json=invalid_url,
+    )
+    assert url_response.status_code == 400
+
+    placeholder_rights = valid_source_payload() | {"rights_basis": "未知"}
+    rights_response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/sources",
+        headers={"X-CSRF-Token": csrf_token},
+        json=placeholder_rights,
+    )
+    assert rights_response.status_code == 400
+
+
+def test_full_api_publish_workflow_with_bound_sources(api_client, db_session):
+    fixture = seeded_identity(db_session)
+    reviewer_csrf = _login_as(api_client, fixture.reviewer.email)
+    source_response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/sources",
+        headers={"X-CSRF-Token": reviewer_csrf},
+        json=valid_source_payload(),
+    )
+    source_id = source_response.json()["id"]
+
+    editor_csrf = _login_as(api_client, fixture.editor.email)
+    create_response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/exhibits",
+        headers={"X-CSRF-Token": editor_csrf},
+        json={"zone_id": fixture.zone.id, "slug": "publish-workflow", "title": "完整发布流程"},
+    )
+    version_id = create_response.json()["id"]
+
+    update_response = api_client.put(
+        f"/api/staff/orgs/{fixture.org.slug}/versions/{version_id}",
+        headers={"X-CSRF-Token": editor_csrf},
+        json={
+            "body_json": {
+                "public": {"title": "完整发布", "body": "公开正文", "suggested_questions": ["这是什么？"]},
+                "student": {"title": "完整发布", "body": "学生正文", "suggested_questions": []},
+                "advanced": {"title": "完整发布", "body": "深入正文", "suggested_questions": []},
+                "teacher": {"title": "完整发布", "body": "教师正文", "suggested_questions": []},
+            },
+            "source_ids": [source_id],
+        },
+    )
+    assert update_response.status_code == 200
+    assert len(update_response.json()["body_json"]) == 4
+
+    submit_response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/versions/{version_id}/submit",
+        headers={"X-CSRF-Token": editor_csrf},
+    )
+    assert submit_response.status_code == 200
+
+    reviewer_csrf = _login_as(api_client, fixture.reviewer.email)
+    approve_response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/versions/{version_id}/approve",
+        headers={"X-CSRF-Token": reviewer_csrf},
+        json={"comment": "来源与正文核对通过"},
+    )
+    assert approve_response.status_code == 200, approve_response.text
+    assert approve_response.json()["state"] == "published"
+    assert db_session.query(SourceRecord).filter(SourceRecord.id == source_id).one().review_state == "approved"
+
+
+def test_malformed_mode_body_is_rejected_without_500(api_client, db_session):
+    fixture = seeded_identity(db_session)
+    owner_csrf = _login_as(api_client, fixture.owner.email)
+    create_response = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/exhibits",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={"zone_id": fixture.zone.id, "slug": "invalid-body", "title": "校验正文"},
+    )
+    version_id = create_response.json()["id"]
+
+    non_string_body = api_client.put(
+        f"/api/staff/orgs/{fixture.org.slug}/versions/{version_id}",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={
+            "body_json": {
+                "public": {"title": "正文", "body": 42, "suggested_questions": []},
+                "student": {"title": "正文", "body": "学生正文", "suggested_questions": []},
+                "advanced": {"title": "正文", "body": "深入正文", "suggested_questions": []},
+                "teacher": {"title": "正文", "body": "教师正文", "suggested_questions": []},
+            }
+        },
+    )
+    assert non_string_body.status_code == 422
+
+    missing_mode = api_client.put(
+        f"/api/staff/orgs/{fixture.org.slug}/versions/{version_id}",
+        headers={"X-CSRF-Token": owner_csrf},
+        json={
+            "body_json": {
+                "public": {"title": "正文", "body": "正文", "suggested_questions": []},
+            }
+        },
+    )
+    assert missing_mode.status_code == 422
 

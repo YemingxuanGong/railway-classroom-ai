@@ -19,6 +19,7 @@ from app.platform.models import (
     Exhibition,
     Membership,
     Organization,
+    SourceRecord,
     StaffSession,
     User,
     utcnow,
@@ -32,6 +33,8 @@ from app.platform.schemas import (
     StaffLoginRequest,
     StaffLogoutResponse,
     StaffMembershipSummary,
+    SourceCreateRequest,
+    SourceOut,
     UpdateVersionRequest,
     WithdrawVersionRequest,
 )
@@ -42,8 +45,10 @@ from app.platform.content_service import (
     ResourceNotFound,
     ReviewSeparationError,
     SourceReadinessError,
+    attach_approved_sources,
     approve_and_publish,
     create_exhibit_draft,
+    create_reviewed_source,
     get_version_for_org,
     restore_version_as_draft,
     submit_for_review,
@@ -233,6 +238,20 @@ def _version_out(version: ContentVersion) -> ContentVersionOut:
     )
 
 
+def _source_out(source: SourceRecord) -> SourceOut:
+    return SourceOut(
+        id=source.id,
+        title=source.title,
+        publisher=source.publisher,
+        url=source.url,
+        published_on=source.published_on,
+        accessed_on=source.accessed_on,
+        rights_basis=source.rights_basis,
+        review_state=source.review_state,
+        created_at=source.created_at.isoformat(),
+    )
+
+
 @router.get("/orgs/{slug}/exhibitions", response_model=list[ExhibitionOut])
 def list_exhibitions(
     context=Depends(get_current_staff),
@@ -276,6 +295,43 @@ def create_exhibit(
         raise _service_error(exc) from exc
 
 
+@router.get("/orgs/{slug}/sources", response_model=list[SourceOut])
+def list_sources(
+    context=Depends(require_roles("owner", "editor", "reviewer")),
+    db: Session = Depends(get_session),
+):
+    rows = (
+        db.query(SourceRecord)
+        .filter(SourceRecord.organization_id == context.organization.id)
+        .order_by(SourceRecord.created_at.asc())
+        .all()
+    )
+    return [_source_out(row) for row in rows]
+
+
+@router.post("/orgs/{slug}/sources", response_model=SourceOut)
+def create_source(
+    payload: SourceCreateRequest,
+    context=Depends(require_roles("owner", "reviewer")),
+    db: Session = Depends(get_session),
+):
+    try:
+        source = create_reviewed_source(
+            db,
+            context.organization.id,
+            context.user.id,
+            payload.title,
+            payload.publisher,
+            payload.url,
+            payload.published_on,
+            payload.accessed_on,
+            payload.rights_basis,
+        )
+        return _source_out(source)
+    except Exception as exc:
+        raise _service_error(exc) from exc
+
+
 @router.put("/orgs/{slug}/versions/{version_id}", response_model=ContentVersionOut)
 def update_version(
     version_id: str,
@@ -287,8 +343,15 @@ def update_version(
         version = get_version_for_org(db, context.organization.id, version_id)
         if version.state != "draft":
             raise InvalidTransition("只有草稿状态可以编辑")
-        version.body_json = payload.body_json
+        version.body_json = payload.body_json.model_dump()
         version.contains_ai_draft = payload.contains_ai_draft
+        if payload.source_ids is not None:
+            attach_approved_sources(
+                db,
+                version,
+                context.organization.id,
+                payload.source_ids,
+            )
         db.commit()
         db.refresh(version)
         return _version_out(version)
