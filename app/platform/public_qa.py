@@ -3,15 +3,22 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
+from typing import Protocol
+from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from app.platform.models import ConflictGroup, Exhibit, Exhibition, Zone
+from app.llm import ChatModel, ModelNotConfigured, ModelRequestError
+from app.platform.models import ConflictGroup, Exhibit, Exhibition, Zone, utcnow
+from app.platform.public_models import AnswerRecord, UsageCounter
 from app.platform.public_service import (
     PublishedExhibitView,
     build_reviewed_evidence,
     get_published_exhibit,
 )
+from app.qa import QAService
+from app.retrieval import OUT_OF_SCOPE_PATTERN
 from app.retrieval import RetrievalEngine, SearchResult
 
 
@@ -28,6 +35,53 @@ class EvidencePlan:
     scope: str
     evidence: tuple[SearchResult, ...]
     conflict_group: ConflictGroup | None = None
+    organization_id: str | None = None
+
+
+class QuotaReservation(Protocol):
+    def consume(self) -> None: ...
+
+    def release(self) -> None: ...
+
+
+class QuotaGate(Protocol):
+    def reserve_ai_call(
+        self, db: Session, organization_id: str
+    ) -> QuotaReservation | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PublicAnswer:
+    status: str
+    scope: str
+    answer: str | None
+    answer_id: str | None
+    citation_ids: tuple[str, ...]
+    evidence: tuple[SearchResult, ...]
+    conflict_group: ConflictGroup | None
+    message: str
+
+
+class _AllowAllQuota:
+    class _Reservation:
+        def consume(self) -> None:
+            return None
+
+        def release(self) -> None:
+            return None
+
+    def reserve_ai_call(
+        self, db: Session, organization_id: str
+    ) -> QuotaReservation | None:
+        return self._Reservation()
+
+
+MODE_MAX_CHARS = {
+    "public": 260,
+    "student": 500,
+    "advanced": 800,
+    "teacher": 1200,
+}
 
 
 def _search(evidence: list[SearchResult], question: str) -> tuple[SearchResult, ...]:
@@ -116,11 +170,20 @@ def plan_evidence(db: Session, question: VisitorQuestion) -> EvidencePlan:
         )
         if group is None:
             return EvidencePlan(scope="unavailable", evidence=())
-        return EvidencePlan(scope="conflict", evidence=(), conflict_group=group)
+        return EvidencePlan(
+            scope="conflict",
+            evidence=(),
+            conflict_group=group,
+            organization_id=current.organization.id,
+        )
 
     matched = _search(build_reviewed_evidence(current, question.mode), question.question)
     if matched:
-        return EvidencePlan(scope="exhibit", evidence=matched)
+        return EvidencePlan(
+            scope="exhibit",
+            evidence=matched,
+            organization_id=current.organization.id,
+        )
 
     collection_evidence: list[SearchResult] = []
     for slug in _other_published_slugs(db, current.organization.id, current.exhibit.id):
@@ -138,6 +201,264 @@ def plan_evidence(db: Session, question: VisitorQuestion) -> EvidencePlan:
         if has_conflict:
             if group is None:
                 return EvidencePlan(scope="unavailable", evidence=())
-            return EvidencePlan(scope="conflict", evidence=(), conflict_group=group)
-        return EvidencePlan(scope="collection", evidence=matched)
+            return EvidencePlan(
+                scope="conflict",
+                evidence=(),
+                conflict_group=group,
+                organization_id=current.organization.id,
+            )
+        return EvidencePlan(
+            scope="collection",
+            evidence=matched,
+            organization_id=current.organization.id,
+        )
     return EvidencePlan(scope="unavailable", evidence=())
+
+
+def _increment_counter(
+    db: Session,
+    organization_id: str,
+    *,
+    ai_calls: int = 0,
+    retrieval_calls: int = 0,
+    no_result_count: int = 0,
+) -> None:
+    usage_date = utcnow().date().isoformat()
+    counter = (
+        db.query(UsageCounter)
+        .filter_by(organization_id=organization_id, usage_date=usage_date)
+        .one_or_none()
+    )
+    if counter is None:
+        counter = UsageCounter(
+            organization_id=organization_id,
+            usage_date=usage_date,
+        )
+        db.add(counter)
+        db.flush()
+    counter.ai_calls += ai_calls
+    counter.retrieval_calls += retrieval_calls
+    counter.no_result_count += no_result_count
+
+
+def _answer_record(
+    db: Session,
+    organization_id: str,
+    exhibit_id: str,
+    content_version_id: str,
+    mode: str,
+    scope: str,
+    question: str,
+    answer: str,
+    citations: tuple[str, ...],
+    evidence: tuple[SearchResult, ...],
+    model_id: str,
+) -> AnswerRecord:
+    record = AnswerRecord(
+        organization_id=organization_id,
+        exhibit_id=exhibit_id,
+        content_version_id=content_version_id,
+        mode=mode,
+        retrieval_scope=scope,
+        status="answered",
+        question_json={"text": question},
+        answer_json={"text": answer, "citations": list(citations)},
+        evidence_json=[
+            {
+                "id": result.passage.id,
+                "title": result.passage.title,
+                "category": result.passage.category,
+                "text": result.passage.text,
+                "source_ids": list(result.passage.source_ids),
+            }
+            for result in evidence
+        ],
+        model_id=model_id,
+        prompt_version="exhibition-v2",
+        expires_at=utcnow() + timedelta(hours=24),
+    )
+    db.add(record)
+    db.flush()
+    return record
+
+
+def _public_answer(
+    status: str,
+    scope: str,
+    evidence: tuple[SearchResult, ...],
+    message: str,
+    *,
+    answer: str | None = None,
+    answer_id: str | None = None,
+    citation_ids: tuple[str, ...] = (),
+    conflict_group: ConflictGroup | None = None,
+) -> PublicAnswer:
+    return PublicAnswer(
+        status=status,
+        scope=scope,
+        answer=answer,
+        answer_id=answer_id,
+        citation_ids=citation_ids,
+        evidence=evidence,
+        conflict_group=conflict_group,
+        message=message,
+    )
+
+
+def answer_public_question(
+    db: Session,
+    question: VisitorQuestion,
+    model: ChatModel | None,
+    quota: QuotaGate | None = None,
+) -> PublicAnswer:
+    """按证据计划生成公开回答，并记录短期快照与匿名用量。"""
+
+    question_text = question.question.strip()
+    if OUT_OF_SCOPE_PATTERN.search(question_text):
+        return _public_answer(
+            "moderation_blocked",
+            "unavailable",
+            (),
+            "该问题不在本展馆可公开讲解的范围内。",
+        )
+
+    plan = plan_evidence(db, question)
+    if plan.scope == "conflict":
+        return _public_answer(
+            "conflict",
+            plan.scope,
+            plan.evidence,
+            "该问题涉及审核员标记的相互冲突来源，请查看双方资料。",
+            conflict_group=plan.conflict_group,
+        )
+    if plan.scope == "unavailable" or not plan.evidence:
+        if plan.organization_id:
+            _increment_counter(
+                db,
+                plan.organization_id,
+                retrieval_calls=1,
+                no_result_count=1,
+            )
+            db.commit()
+        return _public_answer(
+            "insufficient_evidence",
+            plan.scope,
+            plan.evidence,
+            "该展项资料暂未覆盖此问题，可尝试推荐问题或换一种问法。",
+        )
+
+    gate = quota or _AllowAllQuota()
+    reservation = gate.reserve_ai_call(db, plan.organization_id or "")
+    if reservation is None:
+        return _public_answer(
+            "quota_exhausted",
+            plan.scope,
+            plan.evidence,
+            "本日 AI 讲解次数已用完，已审核的原文内容仍可继续阅读。",
+        )
+
+    if model is None:
+        return _public_answer(
+            "model_unavailable",
+            plan.scope,
+            plan.evidence,
+            "AI 讲解暂时不可用，请先阅读下方已审核的展项资料。",
+        )
+
+    try:
+        result = QAService(model).answer(question_text, plan.evidence)
+    except ModelRequestError:
+        reservation.release()
+        return _public_answer(
+            "model_unavailable",
+            plan.scope,
+            plan.evidence,
+            "AI 讲解暂时不可用，已保留本次检索到的资料，请稍后重试。",
+        )
+    except ModelNotConfigured:
+        return _public_answer(
+            "model_unavailable",
+            plan.scope,
+            plan.evidence,
+            "AI 讲解尚未配置，请阅读下方已审核资料。",
+        )
+
+    if result.status == "unverified":
+        reservation.consume()
+        if plan.organization_id:
+            _increment_counter(db, plan.organization_id, ai_calls=1)
+            db.commit()
+        return _public_answer(
+            "unverified",
+            plan.scope,
+            plan.evidence,
+            result.message,
+        )
+
+    if result.status == "insufficient_evidence" or result.answer is None:
+        reservation.release()
+        if plan.organization_id:
+            _increment_counter(
+                db,
+                plan.organization_id,
+                retrieval_calls=1,
+                no_result_count=1,
+            )
+            db.commit()
+        return _public_answer(
+            "insufficient_evidence",
+            plan.scope,
+            plan.evidence,
+            result.message,
+        )
+
+    max_chars = MODE_MAX_CHARS.get(question.mode, 500)
+    if len(result.answer) > max_chars:
+        reservation.consume()
+        if plan.organization_id:
+            _increment_counter(db, plan.organization_id, ai_calls=1)
+            db.commit()
+        return _public_answer(
+            "unverified",
+            plan.scope,
+            plan.evidence,
+            "模型回答超过当前讲解模式的篇幅限制，已隐藏，请查看原文证据。",
+        )
+
+    reservation.consume()
+    exhibit_id = plan.evidence[0].passage.document_id
+    content_version_id = plan.evidence[0].passage.id.split(":")[2]
+    if plan.organization_id:
+        record = _answer_record(
+            db,
+            plan.organization_id,
+            exhibit_id,
+            content_version_id,
+            question.mode,
+            plan.scope,
+            question_text,
+            result.answer,
+            result.citation_ids,
+            plan.evidence,
+            getattr(model, "model", "mock"),
+        )
+        _increment_counter(db, plan.organization_id, ai_calls=1)
+        db.commit()
+        return _public_answer(
+            "answered",
+            plan.scope,
+            plan.evidence,
+            result.message,
+            answer=result.answer,
+            answer_id=record.id,
+            citation_ids=result.citation_ids,
+        )
+    return _public_answer(
+        "answered",
+        plan.scope,
+        plan.evidence,
+        result.message,
+        answer=result.answer,
+        answer_id=str(uuid4()),
+        citation_ids=result.citation_ids,
+    )
