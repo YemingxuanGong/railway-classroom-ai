@@ -840,3 +840,33 @@ def test_malformed_mode_body_is_rejected_without_500(api_client, db_session):
     )
     assert missing_mode.status_code == 422
 
+
+def test_published_exhibit_qr_endpoint_returns_downloadable_svg(api_client, db_session):
+    fixture = seeded_identity(db_session, slug="qr-published")
+    publish_valid_version(db_session, fixture)
+    _login_as(api_client, fixture.owner.email)
+
+    response = api_client.get(
+        f"/api/staff/orgs/{fixture.org.slug}/exhibits/{fixture.exhibit.id}/qr.svg"
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/svg+xml")
+    assert response.text.startswith("<svg")
+    assert "attachment;" in response.headers["content-disposition"]
+
+
+def test_qr_endpoint_rejects_unpublished_and_cross_org_exhibits(api_client, db_session):
+    draft_fixture = seeded_identity(db_session, slug="qr-draft")
+    _login_as(api_client, draft_fixture.owner.email)
+    unpublished = api_client.get(
+        f"/api/staff/orgs/{draft_fixture.org.slug}/exhibits/{draft_fixture.exhibit.id}/qr.svg"
+    )
+    assert unpublished.status_code == 409
+
+    other = seeded_identity(db_session, slug="qr-other")
+    cross_org = api_client.get(
+        f"/api/staff/orgs/{draft_fixture.org.slug}/exhibits/{other.exhibit.id}/qr.svg"
+    )
+    assert cross_org.status_code == 404
+

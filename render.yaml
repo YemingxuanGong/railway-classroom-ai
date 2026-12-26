@@ -10,6 +10,8 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
+      - key: PUBLIC_BASE_URL
+        value: https://railway-classroom-ai.onrender.com
       - key: APP_ENV
         value: production
       - key: ANONYMOUS_IDENTITY_SECRET

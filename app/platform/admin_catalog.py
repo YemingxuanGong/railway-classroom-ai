@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import os
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.platform.db import get_session
 from app.platform.dependencies import require_roles
 from app.platform.models import AuditLog, ContentVersion, Exhibit, Exhibition, Zone
+from app.platform.qr_codes import build_exhibit_url, build_qr_svg
 
 
 router = APIRouter(prefix="/api/staff/orgs/{slug}", tags=["staff-catalog"])
@@ -263,6 +265,34 @@ def list_exhibit_versions(
         .order_by(ContentVersion.version_number.desc())
     ).all()
     return [_version_out(version) for version in versions]
+
+
+@router.get("/exhibits/{exhibit_id}/qr.svg")
+def exhibit_qr_code(
+    exhibit_id: str,
+    request: Request,
+    context=Depends(require_roles(*READ_ROLES)),
+    db: Session = Depends(get_session),
+) -> Response:
+    exhibit = db.get(Exhibit, exhibit_id)
+    if exhibit is None or exhibit.organization_id != context.organization.id:
+        raise HTTPException(status_code=404, detail="展项不存在")
+    if exhibit.published_version_id is None:
+        raise HTTPException(status_code=409, detail="展项发布后才能生成二维码")
+
+    base_url = os.getenv("PUBLIC_BASE_URL") or str(request.base_url)
+    target_url = build_exhibit_url(
+        base_url, context.organization.slug, exhibit.slug
+    )
+    headers = {
+        "Content-Disposition": f'attachment; filename="{exhibit.slug}-qr.svg"',
+        "Cache-Control": "private, no-store",
+    }
+    return Response(
+        content=build_qr_svg(target_url),
+        media_type="image/svg+xml",
+        headers=headers,
+    )
 
 
 @router.get("/versions/{version_id}", response_model=VersionOut)

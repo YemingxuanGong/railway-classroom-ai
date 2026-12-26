@@ -63,6 +63,7 @@ function addItem(container, title, detail) {
   body.textContent = detail;
   item.append(heading, body);
   container.append(item);
+  return item;
 }
 
 function fillSelect(select, items, preferredId = "") {
@@ -162,7 +163,19 @@ function renderSources(sources) {
 function renderExhibits(exhibits) {
   exhibitList.replaceChildren();
   exhibits.forEach((item) => {
-    addItem(exhibitList, item.title, `标识：${item.slug} · 最新版本：${item.latest_version_id || "暂无"}`);
+    const card = addItem(
+      exhibitList,
+      item.title,
+      `标识：${item.slug} · 最新版本：${item.latest_version_id || "暂无"}`,
+    );
+    if (item.published_version_id) {
+      const qrLink = document.createElement("a");
+      qrLink.href = `/api/staff/orgs/${currentOrg}/exhibits/${item.id}/qr.svg`;
+      qrLink.target = "_blank";
+      qrLink.rel = "noopener";
+      qrLink.textContent = "下载二维码 SVG";
+      card.append(qrLink);
+    }
   });
   return fillSelect(
     exhibitSelect,

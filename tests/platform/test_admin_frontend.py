@@ -101,3 +101,11 @@ def test_admin_runbook_matches_catalog_selector_workflow():
         "绑定来源 ID",
     ):
         assert obsolete_instruction not in runbook
+
+
+def test_admin_workspace_exposes_published_exhibit_qr_download():
+    client = TestClient(app)
+    script = client.get("/admin.js").text
+
+    assert "下载二维码 SVG" in script
+    assert "qr.svg" in script
