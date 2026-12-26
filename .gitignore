@@ -20,3 +20,6 @@ venv/
 
 # 隔离开发工作树
 .worktrees/
+
+# 本地展馆平台开发数据库
+data/platform.db

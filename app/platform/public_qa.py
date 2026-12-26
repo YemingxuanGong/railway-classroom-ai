@@ -404,7 +404,7 @@ def answer_public_question(
         )
 
     def finish_model_call(*, no_result: bool = False):
-        """模型完成响应后消耗一次额度，并统一记录 AI 调用。"""
+        """模型完成响应后消耗一次额度；额度预留本身已计入 AI 调用次数。"""
 
         reservation.consume()
         if plan.organization_id:

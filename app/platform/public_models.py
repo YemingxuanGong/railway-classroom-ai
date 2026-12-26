@@ -114,6 +114,7 @@ class UsageCounter(Base):
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
     usage_date: Mapped[str] = mapped_column(String(10))
     ai_calls: Mapped[int] = mapped_column(Integer, default=0)
+    ai_quota_used: Mapped[int] = mapped_column(Integer, default=0)
     retrieval_calls: Mapped[int] = mapped_column(Integer, default=0)
     no_result_count: Mapped[int] = mapped_column(Integer, default=0)
     feedback_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -127,6 +128,18 @@ class MonthlyUsageCounter(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    usage_month: Mapped[str] = mapped_column(String(7))
+    ai_calls: Mapped[int] = mapped_column(Integer, default=0)
+    ai_quota_used: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PlatformMonthlyUsage(Base):
+    __tablename__ = "platform_monthly_usage"
+    __table_args__ = (
+        UniqueConstraint("usage_month", name="uq_platform_monthly_usage_month"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     usage_month: Mapped[str] = mapped_column(String(7))
     ai_calls: Mapped[int] = mapped_column(Integer, default=0)
 
