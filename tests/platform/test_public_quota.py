@@ -1,15 +1,19 @@
 from datetime import datetime, timedelta, timezone
+from threading import Barrier, Lock
 
 import pytest
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import sessionmaker
 
 from app.platform.models import Organization
-from app.platform.public_models import PlatformMonthlyUsage
+from app.platform.public_models import PlatformMonthlyUsage, UsageCounter
 from app.platform.quota import (
     AI_CALL_BUDGET_CENTS,
     IdentitySecretMissing,
+    InvalidQuotaReservationTransition,
     PublicIdentity,
     QuotaExceeded,
+    _build_upsert_statement,
     _insert_or_bump,
     check_public_rate,
     reserve_ai_call,
@@ -79,6 +83,23 @@ def test_minute_and_day_limits_are_independent(identity_secret, db_session):
         check_public_rate(db_session, identity, "ai", now=next_minute)
 
 
+def test_minute_bucket_resets_when_daily_quota_remains(identity_secret, db_session, monkeypatch):
+    import app.platform.quota as quota_module
+
+    monkeypatch.setattr(quota_module, "MAX_AI_PER_MINUTE", 2)
+    monkeypatch.setattr(quota_module, "MAX_AI_PER_DAY", 10)
+    base = datetime(2026, 12, 27, 10, 0, 10, tzinfo=timezone.utc)
+    identity = PublicIdentity.from_parts("192.0.2.20", "pytest-agent", now=base)
+
+    check_public_rate(db_session, identity, "ai", now=base)
+    check_public_rate(db_session, identity, "ai", now=base)
+    with pytest.raises(QuotaExceeded):
+        check_public_rate(db_session, identity, "ai", now=base + timedelta(seconds=5))
+
+    # Same UTC day, next minute: minute bucket resets while daily usage is still below cap.
+    check_public_rate(db_session, identity, "ai", now=base + timedelta(minutes=1))
+
+
 def test_retrieval_minute_limit_is_enforced(identity_secret, db_session):
     base = datetime(2026, 12, 27, 10, 0, tzinfo=timezone.utc)
     identity = PublicIdentity.from_parts("192.0.2.3", "pytest-agent", now=base)
@@ -100,6 +121,40 @@ def test_org_daily_ai_quota_is_enforced_and_released(db_session):
 
     first.release()
     assert reserve_ai_call(db_session, org.id) is not None
+
+
+def test_reservation_consume_and_release_are_single_transition(db_session):
+    org = make_org(db_session, daily=3, monthly_cents=1000)
+    first = reserve_ai_call(db_session, org.id)
+    assert first is not None
+    first.release()
+    first.release()  # duplicate release is a no-op
+    assert db_session.query(UsageCounter).filter_by(organization_id=org.id).one().ai_quota_used == 0
+
+    second = reserve_ai_call(db_session, org.id)
+    assert second is not None
+    second.consume()
+    second.consume()  # duplicate consume is a no-op
+    with pytest.raises(InvalidQuotaReservationTransition):
+        second.release()
+
+
+def test_org_daily_quota_resets_on_utc_day_rollover(db_session):
+    org = make_org(db_session, daily=1, monthly_cents=1000)
+    first_day = datetime(2026, 12, 27, 23, 59, tzinfo=timezone.utc)
+
+    assert reserve_ai_call(db_session, org.id, now=first_day) is not None
+    assert reserve_ai_call(db_session, org.id, now=first_day) is None
+    assert reserve_ai_call(db_session, org.id, now=first_day + timedelta(minutes=2)) is not None
+
+
+def test_org_monthly_quota_resets_on_month_rollover(db_session):
+    org = make_org(db_session, daily=10, monthly_cents=10)
+    january = datetime(2026, 1, 31, 23, 59, tzinfo=timezone.utc)
+
+    assert reserve_ai_call(db_session, org.id, now=january) is not None
+    assert reserve_ai_call(db_session, org.id, now=january) is None
+    assert reserve_ai_call(db_session, org.id, now=january + timedelta(minutes=2)) is not None
 
 
 def test_org_monthly_budget_is_enforced(db_session):
@@ -161,3 +216,62 @@ def test_atomic_upsert_counts_two_independent_sessions(db_session):
         second_session.close()
 
     assert db_session.query(PlatformMonthlyUsage).one().ai_calls == 2
+
+
+def test_upsert_compiles_for_sqlite_and_postgresql():
+    values = {"usage_month": "2026-12"}
+    sqlite_statement = _build_upsert_statement(
+        "sqlite", PlatformMonthlyUsage, values, "ai_calls", ["usage_month"]
+    )
+    postgres_statement = _build_upsert_statement(
+        "postgresql", PlatformMonthlyUsage, values, "ai_calls", ["usage_month"]
+    )
+
+    assert "ON CONFLICT" in str(sqlite_statement.compile(dialect=sqlite.dialect()))
+    assert "ON CONFLICT" in str(postgres_statement.compile(dialect=postgresql.dialect()))
+
+
+def test_concurrent_reservations_do_not_exceed_org_cap(db_session):
+    org = make_org(db_session, daily=1, monthly_cents=1000)
+    session_factory = sessionmaker(bind=db_session.bind, expire_on_commit=False)
+    barrier = Barrier(2)
+
+    def attempt():
+        with session_factory() as session:
+            barrier.wait(timeout=5)
+            return reserve_ai_call(session, org.id, now=datetime(2026, 12, 27, tzinfo=timezone.utc))
+
+    with __import__("concurrent.futures").futures.ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: attempt(), range(2)))
+
+    assert sum(result is not None for result in results) == 1
+    assert db_session.query(UsageCounter).filter_by(organization_id=org.id).one().ai_quota_used == 1
+
+
+def test_concurrent_reservations_do_not_exceed_platform_cap(db_session, monkeypatch):
+    monkeypatch.setenv("PLATFORM_MONTHLY_BUDGET_CENTS", "10")
+    first_org = make_org(db_session, daily=10, monthly_cents=1000)
+    second_org = make_org(db_session, daily=10, monthly_cents=1000)
+    session_factory = sessionmaker(bind=db_session.bind, expire_on_commit=False)
+    barrier = Barrier(2)
+    results = []
+    results_lock = Lock()
+
+    def attempt(org_id):
+        with session_factory() as session:
+            barrier.wait(timeout=5)
+            result = reserve_ai_call(
+                session, org_id, now=datetime(2026, 12, 27, tzinfo=timezone.utc)
+            )
+            with results_lock:
+                results.append(result)
+
+    threads = [__import__("threading").Thread(target=attempt, args=(org.id,)) for org in (first_org, second_org)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+
+    assert all(not thread.is_alive() for thread in threads)
+    assert sum(result is not None for result in results) == 1
+    assert db_session.query(PlatformMonthlyUsage).one().ai_calls == 1

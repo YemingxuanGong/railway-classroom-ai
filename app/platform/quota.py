@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Request
@@ -85,16 +85,30 @@ def _supported_dialect(db: Session) -> str:
     return dialect
 
 
-def _insert_or_bump(db: Session, table, values: dict, bump_column: str, conflict_columns: list[str]):
-    dialect = _supported_dialect(db)
+def _build_upsert_statement(
+    dialect: str,
+    table,
+    values: dict,
+    bump_column: str,
+    conflict_columns: list[str],
+):
     values = {**values, bump_column: 1}
     if dialect == "sqlite":
         statement = sqlite_insert(table).values(**values)
-    else:
+    elif dialect == "postgresql":
         statement = pg_insert(table).values(**values)
-    statement = statement.on_conflict_do_update(
+    else:
+        raise RuntimeError(f"不支持的数据库方言：{dialect}")
+    return statement.on_conflict_do_update(
         index_elements=conflict_columns,
         set_={bump_column: getattr(table, bump_column) + 1},
+    )
+
+
+def _insert_or_bump(db: Session, table, values: dict, bump_column: str, conflict_columns: list[str]):
+    dialect = _supported_dialect(db)
+    statement = _build_upsert_statement(
+        dialect, table, values, bump_column, conflict_columns
     )
     db.execute(statement)
 
@@ -231,23 +245,39 @@ def _platform_budget_cents() -> int:
     return value
 
 
-@dataclass(frozen=True, slots=True)
+class InvalidQuotaReservationTransition(RuntimeError):
+    pass
+
+
+@dataclass(slots=True)
 class QuotaReservation:
     db: Session
     organization_id: str
     usage_date: str
     usage_month: str
+    state: str = field(default="active", init=False, repr=False)
 
     def consume(self) -> None:
-        """预留已经提交；模型成功时只保证本会话无遗留事务。"""
+        """把预留标记为已消费；重复调用幂等，释放后不可再消费。"""
 
-        self.db.commit()
+        if self.state == "consumed":
+            return
+        if self.state == "released":
+            raise InvalidQuotaReservationTransition("已释放的额度不能再次消费")
+        self.state = "consumed"
 
     def release(self) -> None:
+        """把预留返还一次；重复释放幂等，消费后不可再释放。"""
+
+        if self.state == "released":
+            return
+        if self.state == "consumed":
+            raise InvalidQuotaReservationTransition("已消费的额度不能再次释放")
         _decrement_daily(self.db, self.organization_id, self.usage_date)
         _decrement_monthly(self.db, self.organization_id, self.usage_month)
         _decrement_platform_monthly(self.db, self.usage_month)
         self.db.commit()
+        self.state = "released"
 
 
 def reserve_ai_call(
