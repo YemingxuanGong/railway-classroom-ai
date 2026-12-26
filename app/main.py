@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -29,6 +30,11 @@ from app.platform.admin_router import router as staff_auth_router
 from app.platform.bootstrap import bootstrap_from_environment, run_migrations
 from app.platform.db import SessionLocal
 from app.platform.public_router import router as public_router
+from app.platform.retention import (
+    periodic_retention_loop,
+    run_retention_once,
+    run_retention_safely,
+)
 from app.qa import QAService
 from app.retrieval import RetrievalEngine, SearchResult
 from app.schemas import (
@@ -80,10 +86,26 @@ async def lifespan(_: FastAPI):
 
     database_url = os.getenv("DATABASE_URL")
     run_migrations(database_url)
+    retention_stop: asyncio.Event | None = None
+    retention_task: asyncio.Task | None = None
     if database_url:
         with SessionLocal() as session:
             bootstrap_from_environment(session, os.environ)
-    yield
+        purge_once = lambda: run_retention_once(SessionLocal)
+        await run_retention_safely(purge_once)
+        retention_stop = asyncio.Event()
+        retention_task = asyncio.create_task(
+            periodic_retention_loop(
+                retention_stop,
+                purge_once=purge_once,
+            )
+        )
+    try:
+        yield
+    finally:
+        if retention_stop is not None and retention_task is not None:
+            retention_stop.set()
+            await retention_task
 
 
 app = FastAPI(

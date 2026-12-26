@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
+from app.platform.db import SessionLocal
 from app.platform.models import utcnow
 from app.platform.public_models import AnswerRecord, Feedback
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,3 +60,44 @@ def purge_expired_public_data(db: Session, *, now: datetime | None = None) -> Re
         redacted_answers=redacted_answers,
         deleted_feedback=deleted_feedback,
     )
+
+
+def run_retention_once(
+    session_factory: Callable[[], Session] = SessionLocal,
+) -> RetentionResult:
+    """用一个短会话执行一轮保存期限清理。"""
+
+    with session_factory() as session:
+        return purge_expired_public_data(session)
+
+
+async def run_retention_safely(
+    purge_once: Callable[[], RetentionResult] = run_retention_once,
+) -> RetentionResult | None:
+    """在线程中清理，失败只记录异常类型，不输出潜在敏感错误内容。"""
+
+    try:
+        return await asyncio.to_thread(purge_once)
+    except Exception as exc:
+        logger.error("公开数据保存期限清理失败（%s）", type(exc).__name__)
+        return None
+
+
+async def periodic_retention_loop(
+    stop_event: asyncio.Event,
+    *,
+    interval_seconds: float = 3600,
+    purge_once: Callable[[], RetentionResult] = run_retention_once,
+) -> None:
+    """按固定间隔串行执行清理，并在关闭事件触发后立即退出。"""
+
+    if interval_seconds <= 0:
+        raise ValueError("清理间隔必须大于 0")
+    while not stop_event.is_set():
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=interval_seconds)
+        except TimeoutError:
+            pass
+        if stop_event.is_set():
+            break
+        await run_retention_safely(purge_once)
