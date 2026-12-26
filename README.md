@@ -23,7 +23,8 @@
 - 模型返回非法 JSON、未知引用或标记不一致时隐藏答案，只展示原文。
 - 内置资料包含公开来源、分类和来源编号。
 - 内置知识库包含 21 个科普检索片段，以及首批 7 条经人工核对的铁路局招聘专业记录。
-- 自动化测试覆盖检索、问答、引用校验、上传解析和页面约定。
+- 展馆平台支持机构、角色、内容审核、不可变版本、公开扫码、四种讲解模式、证据引用、匿名反馈和额度控制。
+- 自动化测试覆盖检索、问答、引用校验、上传解析、机构隔离、公开扫码和页面约定。
 
 ## 数据与安全边界
 
@@ -91,6 +92,35 @@ LLM_TIMEOUT_SECONDS=30
 个人资料最多 3 份、合计不超过 500 KB；单份不超过 300 KB 和 100000 个字符。换浏览器、换设备或清除站点数据后，个人资料不会自动同步。
 
 可以先用 [演示上传文件](examples/uploads/railway-notes.md) 检查上传、刷新后保留和检索流程。
+
+## 展馆扫码讲解
+
+计划 1 和计划 2 为展馆场景增加独立的公开页面：
+
+```text
+https://railway-classroom-ai.onrender.com/exhibit/{机构标识}/{展项标识}
+```
+
+例如机构标识为 `hunan-demo`、展项标识为 `pantograph` 时，二维码指向：
+
+```text
+https://railway-classroom-ai.onrender.com/exhibit/hunan-demo/pantograph
+```
+
+只有审核员已发布且当前未撤回的展项才可访问。页面提供大众速览、学生学习、深入学习和教师版四种模式，先检索当前展项资料，证据不足时才按同机构已发布内容兜底。`[E1]` 引用可展开查看已审核原文和来源；资料不足、冲突来源、模型不可用、引用检查失败或匿名额度耗尽时不会显示未经验证的答案。
+
+公开问答不要求注册，不保存姓名、手机号、学校或原始 IP。回答快照保留 24 小时，反馈拥有独立快照并保留 90 天，聚合统计长期保留。模型只接收问题、模式和已审核检索片段。
+
+生产环境需要以下额外变量：
+
+```text
+ANONYMOUS_IDENTITY_SECRET=至少32字节随机密钥
+TRUST_PROXY_HEADERS=true
+TRUST_PROXY_HOPS=1
+PLATFORM_MONTHLY_BUDGET_CENTS=250000
+```
+
+`ANONYMOUS_IDENTITY_SECRET` 只用于服务端 HMAC 匿名标识，不能写进前端或代码仓库。只有部署在 Render 这类可信代理后才将 `TRUST_PROXY_HEADERS` 设为 `true`；本地或未知代理环境保持 `false`。
 
 ## 检索接口
 
@@ -181,6 +211,8 @@ curl http://127.0.0.1:8000/api/qa \
 
 需要开放 AI 问答时，在 Render 项目的 Environment Variables 中添加 `LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL`，可选 `LLM_TIMEOUT_SECONDS`。没有模型变量时，检索和个人资料功能仍可使用。
 
+公开扫码页面还需要 `ANONYMOUS_IDENTITY_SECRET`。缺少该变量时，公开接口会返回 503 保护状态，已审核内容不会被错误暴露或绕过限流。
+
 ## Vercel 配置说明
 
 项目同样兼容 Vercel 的 FastAPI 运行时。导入 GitHub 仓库后，在项目的 Environment Variables 中配置模型变量即可；使用 Vercel 时不需要 `render.yaml`。
@@ -201,6 +233,9 @@ python -m pytest tests/ -v
 - 模型配置缺失和提供方错误的安全提示。
 - 用户 Markdown 和纯文本解析、限制、来源标记、参与检索与问答。
 - 页面只调用当前阶段需要的接口，HTML 元素 ID 唯一。
+- 公开页面不包含注册、密码字段、模型密钥或 `innerHTML`。
+- 在线 404 会使已撤回展项的本地缓存失效，仅断网或网络故障时允许回退缓存。
+- 公开问答验证展项优先范围、引用失败隐藏、匿名反馈、额度耗尽和撤回后 404。
 
 ## 项目结构
 
@@ -215,6 +250,7 @@ app/
 ├─ schemas.py      # API 请求响应模型
 └─ main.py         # FastAPI 路由和静态页面
 public/            # 原生 HTML、CSS、JavaScript 与 IndexedDB
+app/platform/      # 机构、权限、内容和公开问答平台模块
 data/              # 科普资料、招聘专业、来源和评测题
 examples/          # 演示问题和上传文件
 tests/             # 自动化测试

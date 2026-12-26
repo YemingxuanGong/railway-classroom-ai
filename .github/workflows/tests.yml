@@ -62,6 +62,9 @@ jobs:
         run: |
           node --check public/app.js
           node --check public/storage.js
+          node --check public/admin.js
+          node --check public/exhibit.js
+          node --check public/exhibit-cache.js
 
       - name: 运行测试
         run: python -m pytest tests -q

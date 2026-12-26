@@ -10,3 +10,13 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
+      - key: APP_ENV
+        value: production
+      - key: ANONYMOUS_IDENTITY_SECRET
+        generateValue: true
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: PLATFORM_MONTHLY_BUDGET_CENTS
+        value: "250000"

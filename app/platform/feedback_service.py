@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from datetime import timedelta, timezone
 from uuid import uuid4
 
@@ -81,6 +82,13 @@ def create_feedback(
         organization_id=answer.organization_id,
         exhibit_id=answer.exhibit_id,
         content_version_id=answer.content_version_id,
+        mode=answer.mode,
+        retrieval_scope=answer.retrieval_scope,
+        question_json=copy.deepcopy(answer.question_json or {}),
+        answer_json=copy.deepcopy(answer.answer_json or {}),
+        evidence_json=copy.deepcopy(answer.evidence_json or []),
+        model_id=answer.model_id,
+        prompt_version=answer.prompt_version,
         feedback_type=normalized_type,
         comment=normalized_comment,
         process_status="open",

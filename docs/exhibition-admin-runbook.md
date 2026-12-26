@@ -65,3 +65,24 @@ python -m app.platform.cli assign-role --email reviewer@example.invalid --org hu
 ## 6. 备份
 
 使用数据库自己的备份命令。SQLite 可直接复制 `data/platform.db`，PostgreSQL 使用管理平台的定时备份和恢复能力。恢复后重新执行 `alembic upgrade head` 检查结构一致。
+
+## 7. 公开扫码页面
+
+审核发布展项后，二维码地址格式为：
+
+```text
+https://railway-classroom-ai.onrender.com/exhibit/{机构标识}/{展项标识}
+```
+
+公开问答生产环境必须配置：
+
+```text
+ANONYMOUS_IDENTITY_SECRET=至少32字节随机值
+TRUST_PROXY_HEADERS=true
+TRUST_PROXY_HOPS=1
+PLATFORM_MONTHLY_BUDGET_CENTS=250000
+```
+
+Render Blueprint 会生成 `ANONYMOUS_IDENTITY_SECRET` 并设置后三项。已有服务需要手动同步 Blueprint 或在 Render Environment 中补充。没有 `ANONYMOUS_IDENTITY_SECRET` 时公开接口返回 503，已发布内容和访问保护不会被绕过。
+
+回答记录保留 24 小时，反馈及其问题和回答快照保留 90 天，聚合用量计数长期保留。到期清理可调用 `app.platform.retention.purge_expired_public_data`；正式运营时应由计划任务按日执行并记录处理数量。
