@@ -172,4 +172,35 @@ footer p {
   section {
     border-radius: 14px;
   }
+
+  .table-wrap {
+    overflow-x: visible;
+  }
+
+  table {
+    min-width: 0;
+    table-layout: fixed;
+    font-size: 0.84rem;
+  }
+
+  th,
+  td {
+    padding: 9px 8px;
+    overflow-wrap: anywhere;
+  }
+
+  th:nth-child(1),
+  td:nth-child(1) {
+    width: 31%;
+  }
+
+  th:nth-child(2),
+  td:nth-child(2) {
+    width: 39%;
+  }
+
+  th:nth-child(3),
+  td:nth-child(3) {
+    width: 30%;
+  }
 }
