@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 from pathlib import Path
 
@@ -39,11 +40,13 @@ from app.platform.quota import (
     check_public_rate,
     reserve_ai_call,
 )
+from app.platform.stats_service import increment_exhibit_visit, increment_mode_usage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 PUBLIC_DIR = PROJECT_ROOT / "public"
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class DatabaseQuotaGate:
@@ -90,6 +93,17 @@ def _check_rate(request: Request, db: Session, action: str) -> None:
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="请求过于频繁，请稍后再试。",
         ) from exc
+
+
+def _record_public_stat(db: Session, callback) -> None:
+    """匿名计数失败时回滚统计事务，不阻断公开讲解与原文阅读。"""
+
+    try:
+        callback()
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.warning("匿名统计写入失败，已跳过本次计数：%s", type(exc).__name__)
 
 
 def _sources_by_ids(db: Session, organization_id: str, source_ids) -> list[PublicSource]:
@@ -145,6 +159,13 @@ def read_public_exhibit(
     except PublishedExhibitNotFound as exc:
         raise HTTPException(status_code=404, detail="公开内容不存在") from exc
 
+    _record_public_stat(
+        db,
+        lambda: increment_exhibit_visit(
+            db, view.organization.id, view.exhibit.id
+        ),
+    )
+
     modes: dict[str, PublicModeContent] = {}
     for mode in PUBLIC_MODES:
         raw = view.modes.get(mode) or {}
@@ -187,6 +208,15 @@ def ask_public_exhibit(
         raise HTTPException(status_code=404, detail="展项不存在或尚未发布") from exc
 
     _check_rate(request, db, "retrieval")
+    _record_public_stat(
+        db,
+        lambda: increment_mode_usage(
+            db,
+            published_view.organization.id,
+            published_view.exhibit.id,
+            payload.mode,
+        ),
+    )
     result = answer_public_question(
         db,
         VisitorQuestion(

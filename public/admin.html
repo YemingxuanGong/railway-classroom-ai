@@ -31,6 +31,28 @@
           <button id="logout-button" type="button">退出</button>
         </div>
 
+        <section id="stats-workspace" class="stats-workspace" hidden>
+          <h2>匿名使用统计</h2>
+          <p class="hint">
+            仅展示按机构和 UTC 日期汇总的计数，不保存问题原文、原始 IP、访客账号或学生个人信息。
+          </p>
+          <form id="stats-filter-form" class="stats-filter">
+            <label>开始日期（UTC）<input id="stats-start-date" type="date" /></label>
+            <label>结束日期（UTC）<input id="stats-end-date" type="date" /></label>
+            <button type="submit">刷新统计</button>
+          </form>
+          <div id="stats-totals" class="stats-cards"></div>
+          <h3>讲解模式使用</h3>
+          <div id="stats-mode-usage" class="stats-cards"></div>
+          <h3>反馈类型</h3>
+          <div id="stats-feedback-types" class="stats-cards"></div>
+          <h3>内容版本状态</h3>
+          <div id="stats-publication" class="stats-cards"></div>
+          <h3>按展项统计</h3>
+          <p class="hint">任务页面访问次数，不代表完成率，不记录学生答案。</p>
+          <div id="stats-exhibits" class="stats-table-wrap"></div>
+        </section>
+
         <section id="teacher-task-workspace" class="task-workspace" hidden>
           <h2>研学任务单</h2>
           <p class="hint">

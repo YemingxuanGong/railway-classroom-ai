@@ -23,6 +23,15 @@ const taskWorkspace = document.querySelector("#teacher-task-workspace");
 const taskSheetForm = document.querySelector("#task-sheet-form");
 const taskExhibitOptions = document.querySelector("#task-exhibit-options");
 const taskSheetList = document.querySelector("#task-sheet-list");
+const statsWorkspace = document.querySelector("#stats-workspace");
+const statsFilterForm = document.querySelector("#stats-filter-form");
+const statsStartDate = document.querySelector("#stats-start-date");
+const statsEndDate = document.querySelector("#stats-end-date");
+const statsTotals = document.querySelector("#stats-totals");
+const statsModeUsage = document.querySelector("#stats-mode-usage");
+const statsFeedbackTypes = document.querySelector("#stats-feedback-types");
+const statsPublication = document.querySelector("#stats-publication");
+const statsExhibits = document.querySelector("#stats-exhibits");
 
 let currentOrg = null;
 let currentRole = null;
@@ -92,6 +101,123 @@ function fillSelect(select, items, preferredId = "") {
   return select.value;
 }
 
+function clearStats() {
+  statsTotals.replaceChildren();
+  statsModeUsage.replaceChildren();
+  statsFeedbackTypes.replaceChildren();
+  statsPublication.replaceChildren();
+  statsExhibits.replaceChildren();
+}
+
+function renderStatCards(container, entries) {
+  container.replaceChildren();
+  entries.forEach(([label, value]) => {
+    const card = document.createElement("article");
+    card.className = "stat-card";
+    const number = document.createElement("strong");
+    number.textContent = String(value ?? 0);
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    card.append(number, caption);
+    container.append(card);
+  });
+}
+
+function renderStatsExhibits(exhibits) {
+  statsExhibits.replaceChildren();
+  if (!exhibits.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "所选日期范围内暂无展项。";
+    statsExhibits.append(empty);
+    return;
+  }
+  const table = document.createElement("table");
+  const head = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  ["展项", "展馆 / 展区", "访问量", "大众版", "学生版", "深入版", "教师版"].forEach((label) => {
+    const cell = document.createElement("th");
+    cell.textContent = label;
+    headRow.append(cell);
+  });
+  head.append(headRow);
+
+  const body = document.createElement("tbody");
+  exhibits.forEach((item) => {
+    const row = document.createElement("tr");
+    const values = [
+      item.title,
+      `${item.exhibition_title} / ${item.zone_title}`,
+      item.visits,
+      item.modes.public,
+      item.modes.student,
+      item.modes.advanced,
+      item.modes.teacher,
+    ];
+    values.forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = String(value ?? 0);
+      row.append(cell);
+    });
+    body.append(row);
+  });
+  table.append(head, body);
+  statsExhibits.append(table);
+}
+
+function renderStats(stats) {
+  const totals = stats.totals || {};
+  renderStatCards(statsTotals, [
+    ["展项访问量", totals.exhibit_visits],
+    ["AI 问答次数", totals.ai_calls],
+    ["原文检索次数", totals.retrieval_calls],
+    ["无结果次数", totals.no_result_count],
+    ["反馈数量", totals.feedback_count],
+    ["任务页面访问次数", totals.task_page_opens],
+  ]);
+  const modes = stats.mode_usage || {};
+  renderStatCards(statsModeUsage, [
+    ["大众版", modes.public],
+    ["学生版", modes.student],
+    ["深入版", modes.advanced],
+    ["教师版", modes.teacher],
+  ]);
+  const feedback = stats.feedback_types || {};
+  renderStatCards(statsFeedbackTypes, [
+    ["有帮助", feedback.helpful],
+    ["内容有误", feedback.content_error],
+    ["未解决", feedback.unresolved],
+  ]);
+  const publication = stats.publication || {};
+  renderStatCards(statsPublication, [
+    ["当前已发布版本", publication.published],
+    ["待审核版本", publication.pending_review],
+  ]);
+  renderStatsExhibits(stats.exhibits || []);
+  if (!statsStartDate.value && stats.start_date) statsStartDate.value = stats.start_date;
+  if (!statsEndDate.value && stats.end_date) statsEndDate.value = stats.end_date;
+}
+
+async function refreshStats() {
+  if (!currentOrg || statsWorkspace.hidden) {
+    clearStats();
+    return false;
+  }
+  const params = new URLSearchParams();
+  if (statsStartDate.value) params.set("start_date", statsStartDate.value);
+  if (statsEndDate.value) params.set("end_date", statsEndDate.value);
+  const query = params.toString() ? `?${params.toString()}` : "";
+  try {
+    const stats = await api(`/api/staff/orgs/${currentOrg}/stats${query}`);
+    renderStats(stats);
+    return true;
+  } catch (error) {
+    clearStats();
+    setStatus(error.message);
+    return false;
+  }
+}
+
 function membershipForOrg(slug) {
   return (window.memberships || []).find((item) => item.org_slug === slug) || null;
 }
@@ -113,6 +239,9 @@ function applyRoleVisibility() {
   });
   const canManageTasks = currentRole === "teacher" || currentRole === "owner";
   taskWorkspace.hidden = !canManageTasks;
+  const canViewStats = ["owner", "teacher", "reviewer"].includes(currentRole);
+  statsWorkspace.hidden = !canViewStats;
+  if (!canViewStats) clearStats();
   workspace.dataset.role = currentRole || "";
 }
 
@@ -476,7 +605,7 @@ async function refreshWorkspace(preferred = {}) {
     fillSelect(zoneSelect, [], "");
     fillSelect(exhibitSelect, [], "");
     fillSelect(versionSelect, [], "");
-    await refreshTaskWorkspace();
+    await Promise.all([refreshTaskWorkspace(), refreshStats()]);
     setStatus("教师账号可使用研学任务工作区。");
     return;
   }
@@ -497,7 +626,7 @@ async function refreshWorkspace(preferred = {}) {
     preferred.exhibitId || selectedExhibitId,
     preferred.versionId || selectedVersionId,
   );
-  await refreshTaskWorkspace();
+  await Promise.all([refreshTaskWorkspace(), refreshStats()]);
 }
 
 function applyIdentity(identity) {
@@ -773,6 +902,11 @@ document.querySelector("#restore-button").addEventListener("click", () => {
 
 document.querySelector("#revise-button").addEventListener("click", () => {
   transition("revise", {}, "已创建修订草稿");
+});
+
+statsFilterForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (await refreshStats()) setStatus("匿名统计已刷新");
 });
 
 taskSheetForm.addEventListener("submit", async (event) => {

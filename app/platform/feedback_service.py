@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import copy
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.platform.models import utcnow
 from app.platform.public_models import AnswerRecord, Feedback
 from app.platform.quota import increment_usage_counter
+from app.platform.stats_service import increment_feedback_type_counter
 
 
 ALLOWED_FEEDBACK_TYPES = frozenset({"helpful", "content_error", "unresolved"})
@@ -26,8 +27,17 @@ def _as_aware(value):
     return value
 
 
-def _increment_feedback_counter(db: Session, organization_id: str) -> None:
-    increment_usage_counter(db, organization_id, feedback_count=1)
+def _increment_feedback_counter(
+    db: Session,
+    organization_id: str,
+    feedback_type: str,
+    *,
+    now: datetime,
+) -> None:
+    increment_usage_counter(db, organization_id, feedback_count=1, now=now)
+    increment_feedback_type_counter(
+        db, organization_id, feedback_type, now=now
+    )
 
 
 def create_feedback(
@@ -35,6 +45,8 @@ def create_feedback(
     answer_id: str,
     feedback_type: str,
     comment: str | None = None,
+    *,
+    now: datetime | None = None,
 ) -> Feedback:
     """创建匿名反馈；不保存访客标识，也不修改已发布的展项版本。"""
 
@@ -47,8 +59,10 @@ def create_feedback(
         raise ValueError("反馈意见不能超过 300 个字符")
 
     answer = db.get(AnswerRecord, answer_id)
-    now = utcnow()
-    if answer is None or _as_aware(answer.expires_at) <= now:
+    current = now or utcnow()
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    if answer is None or _as_aware(answer.expires_at) <= current:
         raise FeedbackTargetNotFound("回答不存在或已超过可反馈时间")
 
     feedback = Feedback(
@@ -66,11 +80,16 @@ def create_feedback(
         feedback_type=normalized_type,
         comment=normalized_comment,
         process_status="open",
-        created_at=now,
-        expires_at=now + timedelta(days=90),
+        created_at=current,
+        expires_at=current + timedelta(days=90),
     )
     db.add(feedback)
-    _increment_feedback_counter(db, answer.organization_id)
+    _increment_feedback_counter(
+        db,
+        answer.organization_id,
+        normalized_type,
+        now=current,
+    )
     db.commit()
     return feedback
 
