@@ -42,9 +42,23 @@ def test_public_exhibit_script_uses_safe_text_and_offline_cache() -> None:
     assert "ExhibitCache.classifyLoadFailure" in script
     assert "MAX_FEEDBACK_PER_MINUTE" not in script
     assert 'feedbackStatus.textContent = "反馈提交失败' in script
+    assert "OfflineCache.registerServiceWorker(navigator)" in script
+    assert "X-Railway-Cache" in script
+    assert "question.disabled" in script
 
 
 def test_public_exhibit_assets_are_served() -> None:
     assert client.get("/exhibit.css").status_code == 200
     assert client.get("/exhibit.js").status_code == 200
     assert client.get("/exhibit-cache.js").status_code == 200
+
+
+def test_public_exhibit_page_declares_offline_support_contract() -> None:
+    page = client.get("/exhibit/hunan-demo/pantograph").text
+    script = client.get("/exhibit.js").text
+
+    assert '<link rel="manifest" href="/manifest.webmanifest" />' in page
+    assert '<script src="/offline-cache.js" defer></script>' in page
+    assert 'id="content-version"' in page
+    assert "离线缓存" in script or "OfflineCache.exhibitVersionLabel" in script
+    assert "loadExhibit()" in script

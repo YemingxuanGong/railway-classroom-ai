@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>铁路小课堂 · 展馆工作区</title>
     <link rel="stylesheet" href="/admin.css" />
+    <script src="/task-ui.js" defer></script>
+    <script src="/stats-ui.js" defer></script>
     <script src="/admin.js" defer></script>
   </head>
   <body>
@@ -30,6 +32,48 @@
           <button id="logout-button" type="button">退出</button>
         </div>
 
+        <section id="stats-workspace" class="stats-workspace" hidden>
+          <h2>匿名使用统计</h2>
+          <p class="hint">
+            仅展示按机构和 UTC 日期汇总的计数，不保存问题原文、原始 IP、访客账号或学生个人信息。
+          </p>
+          <form id="stats-filter-form" class="stats-filter">
+            <label>开始日期（UTC）<input id="stats-start-date" type="date" /></label>
+            <label>结束日期（UTC）<input id="stats-end-date" type="date" /></label>
+            <button type="submit">刷新统计</button>
+          </form>
+          <div id="stats-totals" class="stats-cards"></div>
+          <h3>讲解模式使用</h3>
+          <div id="stats-mode-usage" class="stats-cards"></div>
+          <h3>反馈类型</h3>
+          <div id="stats-feedback-types" class="stats-cards"></div>
+          <h3>内容版本状态</h3>
+          <div id="stats-publication" class="stats-cards"></div>
+          <h3>按展项统计</h3>
+          <p class="hint">任务页面访问次数，不代表完成率，不记录学生答案。</p>
+          <div id="stats-exhibits" class="stats-table-wrap"></div>
+        </section>
+
+        <section id="teacher-task-workspace" class="task-workspace" hidden>
+          <h2>研学任务单</h2>
+          <p class="hint">
+            教师和机构负责人可以组合已发布展项。任务单只提供文字浏览，
+            不收集学生答案、个人身份或成绩。
+          </p>
+          <form id="task-sheet-form" class="subpanel">
+            <label>任务单标题 <input id="task-sheet-title" required maxlength="160" /></label>
+            <label>任务说明 <textarea id="task-sheet-instructions" maxlength="2000"></textarea></label>
+            <label>适用年龄 <input id="task-age-range" required maxlength="80" value="全年龄" /></label>
+            <label>有效期截止（选填） <input id="task-expires-at" type="datetime-local" /></label>
+            <fieldset id="task-exhibit-options">
+              <legend>选择已发布展项与问题</legend>
+            </fieldset>
+            <button type="submit">创建研学任务单</button>
+          </form>
+          <div id="task-sheet-list" class="list"></div>
+        </section>
+
+        <div id="content-governance-workspace">
         <h2>展馆与展区</h2>
         <div class="catalog-grid">
           <form id="exhibition-create-form" class="subpanel editor-only">
@@ -137,6 +181,7 @@
         </form>
 
         <div id="content-versions" class="list"></div>
+        </div>
       </section>
 
       <p id="status-line" role="status"></p>

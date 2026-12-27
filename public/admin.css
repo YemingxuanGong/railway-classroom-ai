@@ -171,3 +171,115 @@ legend {
     grid-template-columns: 1fr;
   }
 }
+.task-workspace[hidden] {
+  display: none;
+}
+
+#workspace[data-role="teacher"] #content-governance-workspace {
+  display: none;
+}
+
+.task-exhibit-option {
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid #d6cec2;
+  border-radius: 8px;
+  background: #fffdf8;
+}
+
+.task-exhibit-option fieldset {
+  margin-top: 8px;
+}
+
+.task-actions {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.task-actions a,
+.task-actions button {
+  padding: 5px 9px;
+  border: 1px solid #b9aaa0;
+  border-radius: 6px;
+  color: #173c49;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: none;
+}
+
+.stats-workspace {
+  margin: 18px 0 24px;
+  padding: 16px;
+  border: 1px solid #d6cec2;
+  border-radius: 8px;
+  background: #fbf8f1;
+}
+
+.stats-workspace h2,
+.stats-workspace h3 {
+  color: var(--rail);
+}
+
+.stats-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.stats-filter label {
+  margin: 0;
+}
+
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 10px 0 18px;
+}
+
+.stat-card {
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid #ddd7cb;
+  border-radius: 8px;
+  background: white;
+}
+
+.stat-card strong {
+  color: var(--rail);
+  font-size: 1.5rem;
+}
+
+.stat-card span {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.stats-table-wrap {
+  overflow-x: auto;
+}
+
+.stats-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+}
+
+.stats-table-wrap th,
+.stats-table-wrap td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e5dfd4;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.stats-table-wrap th {
+  color: var(--rail);
+  background: #f2ede3;
+}

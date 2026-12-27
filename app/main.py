@@ -30,6 +30,9 @@ from app.platform.admin_router import router as staff_auth_router
 from app.platform.bootstrap import bootstrap_from_environment, run_migrations
 from app.platform.db import SessionLocal
 from app.platform.public_router import router as public_router
+from app.platform.stats_router import router as staff_stats_router
+from app.platform.task_router import public_router as public_task_router
+from app.platform.task_router import staff_router as staff_task_router
 from app.platform.retention import (
     periodic_retention_loop,
     run_retention_once,
@@ -117,6 +120,9 @@ app = FastAPI(
 
 app.include_router(staff_auth_router)
 app.include_router(admin_catalog_router)
+app.include_router(staff_task_router)
+app.include_router(staff_stats_router)
+app.include_router(public_task_router)
 app.include_router(public_router)
 
 
@@ -300,6 +306,11 @@ def admin_script() -> FileResponse:
     """提供展馆工作区脚本；该文件不包含模型密钥。"""
 
     return FileResponse(PUBLIC_DIR / "admin.js", media_type="text/javascript")
+
+
+@app.get("/stats-ui.js", include_in_schema=False)
+def stats_ui_script() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "stats-ui.js", media_type="text/javascript")
 
 
 @app.get("/styles.css", include_in_schema=False)

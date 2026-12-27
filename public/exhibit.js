@@ -8,6 +8,7 @@ const cacheKey = `railway-exhibit:${orgSlug}:${exhibitSlug}`;
 let exhibit = null;
 let currentMode = "public";
 let currentAnswerId = null;
+let offlineMode = !navigator.onLine;
 
 const $ = (selector) => document.querySelector(selector);
 const elements = {
@@ -27,21 +28,53 @@ function textNode(tag, text, className = "") {
   return node;
 }
 
+function setOfflineMode(offline) {
+  offlineMode = Boolean(offline || !navigator.onLine);
+  elements.offline.hidden = !offlineMode;
+  elements.question.disabled = offlineMode;
+  elements.ask.disabled = offlineMode || !exhibit;
+  elements.suggested.querySelectorAll("button").forEach((button) => {
+    button.disabled = offlineMode;
+  });
+  elements.feedback.querySelectorAll("input, textarea, button").forEach((control) => {
+    control.disabled = offlineMode;
+  });
+  if (exhibit) {
+    elements.version.textContent = OfflineCache.exhibitVersionLabel(exhibit, offlineMode);
+  }
+}
+
 function showLoadError(message) {
   exhibit = null;
+  currentAnswerId = null;
+  offlineMode = false;
+  elements.title.textContent = "展项内容不可用";
+  elements.path.textContent = "展项讲解";
+  elements.org.textContent = "";
+  elements.version.textContent = "内容已撤回或未发布";
+  elements.modeSwitcher.replaceChildren();
+  elements.modeContent.replaceChildren();
+  elements.suggested.replaceChildren();
+  elements.answerRegion.hidden = true;
+  elements.answerText.replaceChildren();
+  elements.evidence.replaceChildren();
+  elements.feedback.hidden = true;
+  elements.feedback.reset();
+  elements.offline.hidden = true;
   elements.loadError.hidden = false;
   elements.loadErrorText.textContent = message;
+  elements.question.disabled = true;
   elements.ask.disabled = true;
 }
 
-function renderExhibit(data) {
+function renderExhibit(data, { offline = false } = {}) {
   exhibit = data;
+  offlineMode = Boolean(offline || !navigator.onLine);
   elements.title.textContent = data.exhibit.title;
   elements.path.textContent = `${data.exhibit.exhibition_title} · ${data.exhibit.zone_title}`;
   elements.org.textContent = data.organization.name;
-  elements.version.textContent = `审核内容版本 v${data.content_version}`;
+  elements.version.textContent = OfflineCache.exhibitVersionLabel(data, offlineMode);
   elements.loadError.hidden = true;
-  elements.offline.hidden = true;
   elements.modeSwitcher.replaceChildren();
   const labels = { public: "大众速览", student: "学生学习", advanced: "深入学习", teacher: "教师版" };
   for (const mode of ["public", "student", "advanced", "teacher"]) {
@@ -53,6 +86,7 @@ function renderExhibit(data) {
     elements.modeSwitcher.append(button);
   }
   selectMode(data.modes[currentMode]?.body ? currentMode : "public");
+  setOfflineMode(offlineMode);
 }
 
 function selectMode(mode) {
@@ -77,6 +111,7 @@ function selectMode(mode) {
     elements.suggested.append(button);
   }
   elements.question.placeholder = content.suggested_questions?.[0] || "输入关于这个展项的问题";
+  setOfflineMode(offlineMode);
 }
 
 function sourceText(source) {
@@ -163,6 +198,7 @@ function renderAnswer(payload) {
   elements.feedback.hidden = !currentAnswerId;
   elements.feedback.reset();
   elements.feedbackStatus.textContent = "";
+  setOfflineMode(offlineMode);
 }
 
 async function askQuestion() {
@@ -191,17 +227,52 @@ async function askQuestion() {
     renderAnswer(payload);
   } catch (error) {
     elements.answerRegion.hidden = false;
-    elements.answerMessage.textContent = error instanceof Error ? error.message : "暂时无法完成讲解。";
+    const networkFailure = !navigator.onLine || error instanceof TypeError;
+    if (networkFailure) {
+      setOfflineMode(true);
+      elements.answerMessage.textContent = "网络连接中断，问题已保留，恢复网络后可重试。";
+    } else {
+      elements.answerMessage.textContent = error instanceof Error ? error.message : "暂时无法完成讲解。";
+    }
   } finally {
-    elements.ask.disabled = false;
     elements.ask.textContent = "获取有据讲解";
+    setOfflineMode(offlineMode);
   }
+}
+
+function handleLoadFailure({ error = null, responseStatus = null } = {}) {
+  const networkFailure = OfflineCache.isNetworkFailure({
+    online: navigator.onLine,
+    error,
+    responseStatus,
+  });
+  const decision = ExhibitCache.classifyLoadFailure({
+    responseStatus,
+    online: navigator.onLine,
+    networkFailure,
+    storage: localStorage,
+    cacheKey,
+  });
+  if (decision.kind === "cached") {
+    renderExhibit(decision.data, { offline: true });
+    setOfflineMode(true);
+    return;
+  }
+  showLoadError(
+    networkFailure
+      ? "当前离线，该展项尚未缓存。恢复网络后可重新加载。"
+      : error instanceof Error ? error.message : "展项加载失败。",
+  );
 }
 
 async function loadExhibit() {
   elements.loadError.hidden = true;
   try {
     const response = await fetch(`/api/public/exhibits/${encodeURIComponent(orgSlug)}/${encodeURIComponent(exhibitSlug)}`);
+    if (response.status === 0) {
+      handleLoadFailure({ responseStatus: response.status });
+      return;
+    }
     if (response.status === 404) {
       ExhibitCache.classifyLoadFailure({
         responseStatus: 404,
@@ -216,23 +287,10 @@ async function loadExhibit() {
     if (!response.ok) throw new Error("该展项尚未发布或不存在。");
     const data = await response.json();
     localStorage.setItem(cacheKey, JSON.stringify(data));
-    renderExhibit(data);
+    const cachedResponse = response.headers.get("X-Railway-Cache") === "offline";
+    renderExhibit(data, { offline: cachedResponse });
   } catch (error) {
-    const networkFailure = !navigator.onLine || error instanceof TypeError;
-    const decision = ExhibitCache.classifyLoadFailure({
-      responseStatus: null,
-      online: navigator.onLine,
-      networkFailure,
-      storage: localStorage,
-      cacheKey,
-    });
-    if (decision.kind === "cached") {
-      renderExhibit(decision.data);
-      elements.offline.hidden = false;
-      elements.ask.disabled = true;
-    } else {
-      showLoadError(error instanceof Error ? error.message : "展项加载失败。");
-    }
+    handleLoadFailure({ error });
   }
 }
 
@@ -240,12 +298,10 @@ elements.ask.addEventListener("click", askQuestion);
 elements.answerRetry.addEventListener("click", askQuestion);
 elements.retry.addEventListener("click", loadExhibit);
 window.addEventListener("offline", () => {
-  elements.offline.hidden = false;
-  elements.ask.disabled = true;
+  setOfflineMode(true);
 });
 window.addEventListener("online", () => {
-  elements.offline.hidden = true;
-  elements.ask.disabled = !exhibit;
+  loadExhibit();
 });
 elements.feedback.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -272,4 +328,5 @@ elements.feedback.addEventListener("submit", async (event) => {
   }
 });
 
+OfflineCache.registerServiceWorker(navigator);
 loadExhibit();

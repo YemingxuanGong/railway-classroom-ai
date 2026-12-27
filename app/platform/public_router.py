@@ -14,6 +14,7 @@ from app.llm import ChatModel, create_model
 from app.platform.db import get_session
 from app.platform.feedback_service import FeedbackTargetNotFound, create_feedback
 from app.platform.models import SourceRecord
+from app.platform.public_guards import check_public_request_rate, record_public_stat
 from app.platform.public_qa import VisitorQuestion, answer_public_question
 from app.platform.public_schemas import (
     PublicAskRequest,
@@ -32,13 +33,8 @@ from app.platform.public_service import (
     PublishedExhibitNotFound,
     get_published_exhibit,
 )
-from app.platform.quota import (
-    IdentitySecretMissing,
-    PublicIdentity,
-    QuotaExceeded,
-    check_public_rate,
-    reserve_ai_call,
-)
+from app.platform.quota import reserve_ai_call
+from app.platform.stats_service import increment_exhibit_visit, increment_mode_usage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -76,22 +72,6 @@ def _public_sources(records) -> list[PublicSource]:
     ]
 
 
-def _check_rate(request: Request, db: Session, action: str) -> None:
-    try:
-        identity = PublicIdentity.from_request(request)
-        check_public_rate(db, identity, action)
-    except IdentitySecretMissing as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="公开访问保护尚未配置，请稍后重试。",
-        ) from exc
-    except QuotaExceeded as exc:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="请求过于频繁，请稍后再试。",
-        ) from exc
-
-
 def _sources_by_ids(db: Session, organization_id: str, source_ids) -> list[PublicSource]:
     ids = list(dict.fromkeys(source_ids))
     if not ids:
@@ -114,6 +94,13 @@ def exhibit_page(org_slug: str, exhibit_slug: str) -> FileResponse:
     return FileResponse(PUBLIC_DIR / "exhibit.html")
 
 
+@router.get("/exhibit.html", include_in_schema=False)
+def exhibit_shell() -> FileResponse:
+    """供 Service Worker 预缓存的可复用公开讲解页面外壳。"""
+
+    return FileResponse(PUBLIC_DIR / "exhibit.html")
+
+
 @router.get("/exhibit.css", include_in_schema=False)
 def exhibit_stylesheet() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "exhibit.css", media_type="text/css")
@@ -129,6 +116,35 @@ def exhibit_cache_script() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "exhibit-cache.js", media_type="text/javascript")
 
 
+@router.get("/offline-cache.js", include_in_schema=False)
+def offline_cache_script() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "offline-cache.js", media_type="text/javascript")
+
+
+@router.get("/sw.js", include_in_schema=False)
+def service_worker_script() -> FileResponse:
+    """Service Worker 必须位于根路径；禁止长期缓存以便及时更新。"""
+
+    return FileResponse(
+        PUBLIC_DIR / "sw.js",
+        media_type="text/javascript",
+        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+    )
+
+
+@router.get("/manifest.webmanifest", include_in_schema=False)
+def web_app_manifest() -> FileResponse:
+    return FileResponse(
+        PUBLIC_DIR / "manifest.webmanifest",
+        media_type="application/manifest+json",
+    )
+
+
+@router.get("/app-icon.svg", include_in_schema=False)
+def web_app_icon() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "app-icon.svg", media_type="image/svg+xml")
+
+
 @router.get(
     "/api/public/exhibits/{org_slug}/{exhibit_slug}",
     response_model=PublicExhibitResponse,
@@ -139,11 +155,18 @@ def read_public_exhibit(
     request: Request,
     db: Session = Depends(get_session),
 ) -> PublicExhibitResponse:
-    _check_rate(request, db, "retrieval")
+    check_public_request_rate(request, db, "retrieval")
     try:
         view = get_published_exhibit(db, org_slug, exhibit_slug)
     except PublishedExhibitNotFound as exc:
         raise HTTPException(status_code=404, detail="公开内容不存在") from exc
+
+    record_public_stat(
+        db,
+        lambda: increment_exhibit_visit(
+            db, view.organization.id, view.exhibit.id
+        ),
+    )
 
     modes: dict[str, PublicModeContent] = {}
     for mode in PUBLIC_MODES:
@@ -186,7 +209,16 @@ def ask_public_exhibit(
     except PublishedExhibitNotFound as exc:
         raise HTTPException(status_code=404, detail="展项不存在或尚未发布") from exc
 
-    _check_rate(request, db, "retrieval")
+    check_public_request_rate(request, db, "retrieval")
+    record_public_stat(
+        db,
+        lambda: increment_mode_usage(
+            db,
+            published_view.organization.id,
+            published_view.exhibit.id,
+            payload.mode,
+        ),
+    )
     result = answer_public_question(
         db,
         VisitorQuestion(
@@ -197,7 +229,7 @@ def ask_public_exhibit(
         ),
         model,
         quota,
-        anonymous_ai_gate=lambda: _check_rate(request, db, "ai"),
+        anonymous_ai_gate=lambda: check_public_request_rate(request, db, "ai"),
     )
 
     organization = published_view.organization
@@ -244,7 +276,7 @@ def submit_public_feedback(
     request: Request,
     db: Session = Depends(get_session),
 ) -> PublicFeedbackResponse:
-    _check_rate(request, db, "feedback")
+    check_public_request_rate(request, db, "feedback")
     try:
         create_feedback(
             db,

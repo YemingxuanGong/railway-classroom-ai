@@ -63,8 +63,12 @@ jobs:
           node --check public/app.js
           node --check public/storage.js
           node --check public/admin.js
+          node --check public/stats-ui.js
+          node --check public/task-ui.js
           node --check public/exhibit.js
           node --check public/exhibit-cache.js
+          node --check public/offline-cache.js
+          node --check public/sw.js
 
       - name: 运行测试
         run: python -m pytest tests -q

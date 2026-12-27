@@ -125,20 +125,20 @@ def test_model_unavailable_keeps_evidence_and_hides_answer(public_api):
 
 
 def test_model_unavailable_does_not_consume_anonymous_ai_rate_gate(public_api, monkeypatch):
-    import app.platform.public_router as router_module
+    import app.platform.public_guards as guard_module
 
     client, _, db = public_api
     app.dependency_overrides[get_public_model] = lambda: None
     fixture = seed_org_roles(db, slug="demo-no-ai-rate")
     publish_valid_version(db, fixture)
     actions = []
-    original = router_module.check_public_rate
+    original = guard_module.check_public_rate
 
     def spy(db_arg, identity, action, **kwargs):
         actions.append(action)
         return original(db_arg, identity, action, **kwargs)
 
-    monkeypatch.setattr(router_module, "check_public_rate", spy)
+    monkeypatch.setattr(guard_module, "check_public_rate", spy)
     response = client.post(
         "/api/public/ask",
         json={

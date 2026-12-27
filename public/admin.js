@@ -18,6 +18,20 @@ const createExhibitionForm = document.querySelector("#exhibition-create-form");
 const createZoneForm = document.querySelector("#zone-create-form");
 const createExhibitForm = document.querySelector("#create-exhibit-form");
 const createSourceForm = document.querySelector("#create-source-form");
+const TaskUI = window.TaskUI;
+const taskWorkspace = document.querySelector("#teacher-task-workspace");
+const taskSheetForm = document.querySelector("#task-sheet-form");
+const taskExhibitOptions = document.querySelector("#task-exhibit-options");
+const taskSheetList = document.querySelector("#task-sheet-list");
+const statsWorkspace = document.querySelector("#stats-workspace");
+const statsFilterForm = document.querySelector("#stats-filter-form");
+const statsStartDate = document.querySelector("#stats-start-date");
+const statsEndDate = document.querySelector("#stats-end-date");
+const statsTotals = document.querySelector("#stats-totals");
+const statsModeUsage = document.querySelector("#stats-mode-usage");
+const statsFeedbackTypes = document.querySelector("#stats-feedback-types");
+const statsPublication = document.querySelector("#stats-publication");
+const statsExhibits = document.querySelector("#stats-exhibits");
 
 let currentOrg = null;
 let currentRole = null;
@@ -26,6 +40,23 @@ let selectedExhibitionId = "";
 let selectedZoneId = "";
 let selectedExhibitId = "";
 let selectedVersionId = "";
+
+const statsController = StatsUI.createStatsController({
+  api,
+  document,
+  workspace: statsWorkspace,
+  form: statsFilterForm,
+  startDate: statsStartDate,
+  endDate: statsEndDate,
+  totals: statsTotals,
+  modeUsage: statsModeUsage,
+  feedbackTypes: statsFeedbackTypes,
+  publication: statsPublication,
+  exhibits: statsExhibits,
+  getRole: () => currentRole,
+  getOrganization: () => currentOrg,
+  setStatus,
+});
 
 function setStatus(text) {
   statusLine.textContent = text;
@@ -87,6 +118,10 @@ function fillSelect(select, items, preferredId = "") {
   return select.value;
 }
 
+async function refreshStats() {
+  return statsController.refresh();
+}
+
 function membershipForOrg(slug) {
   return (window.memberships || []).find((item) => item.org_slug === slug) || null;
 }
@@ -106,6 +141,10 @@ function applyRoleVisibility() {
   document.querySelectorAll(".version-edit-input").forEach((element) => {
     element.disabled = !editor;
   });
+  const canManageTasks = currentRole === "teacher" || currentRole === "owner";
+  taskWorkspace.hidden = !canManageTasks;
+  statsController.syncVisibility(currentRole);
+  workspace.dataset.role = currentRole || "";
 }
 
 function renderMemberships() {
@@ -280,6 +319,178 @@ async function loadZones(exhibitionId, preferredZoneId = "", preferredExhibitId 
   await loadExhibits(selectedZoneId, preferredExhibitId, preferredVersionId);
 }
 
+function renderTaskExhibitOptions(exhibits) {
+  taskExhibitOptions.replaceChildren();
+  const legend = document.createElement("legend");
+  legend.textContent = "选择已发布展项与问题";
+  taskExhibitOptions.append(legend);
+  if (!exhibits.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "当前机构还没有已发布展项。";
+    taskExhibitOptions.append(empty);
+    return;
+  }
+  exhibits.forEach((item) => {
+    const card = document.createElement("div");
+    card.className = "task-exhibit-option";
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.dataset.taskExhibit = item.id;
+    label.append(checkbox, document.createTextNode(` ${item.title}`));
+
+    const taskLabel = document.createElement("label");
+    taskLabel.textContent = "观察任务";
+    const taskText = document.createElement("textarea");
+    taskText.className = "task-item-text";
+    taskText.maxLength = 500;
+    taskText.value = `观察“${item.title}”，结合展项内容完成记录。`;
+    taskLabel.append(taskText);
+
+    const questions = document.createElement("fieldset");
+    const questionLegend = document.createElement("legend");
+    questionLegend.textContent = "选择要展示的推荐问题";
+    questions.append(questionLegend);
+    item.suggested_questions.forEach((question) => {
+      const questionLabel = document.createElement("label");
+      const questionCheckbox = document.createElement("input");
+      questionCheckbox.type = "checkbox";
+      questionCheckbox.className = "task-question-checkbox";
+      questionCheckbox.value = question;
+      questionLabel.append(questionCheckbox, document.createTextNode(` ${question}`));
+      questions.append(questionLabel);
+    });
+    card.append(label, taskLabel, questions);
+    taskExhibitOptions.append(card);
+  });
+}
+
+function renderTaskSheets(sheets) {
+  taskSheetList.replaceChildren();
+  if (!sheets.length) {
+    addItem(taskSheetList, "暂无任务单", "创建后可由教师复制链接或下载任务二维码。");
+    return;
+  }
+  sheets.forEach((sheet) => {
+    const latest = sheet.versions[sheet.versions.length - 1];
+    const taskMode = TaskUI.mode(sheet);
+    const modeLabel = {
+      active: "已发布",
+      draft: "草稿待发布",
+      expired: "已过期",
+      withdrawn: "已撤回",
+    }[taskMode] || "不可用";
+    const item = addItem(
+      taskSheetList,
+      latest?.title || "未命名任务单",
+      `活动码：${sheet.activity_code} · 状态：${modeLabel}`,
+    );
+    const actions = document.createElement("div");
+    actions.className = "task-actions";
+    const publicPath = `/task/${sheet.activity_code}`;
+    TaskUI.actionsFor(taskMode).forEach((action) => {
+      if (action === "preview") {
+        const preview = document.createElement("a");
+        preview.href = publicPath;
+        preview.target = "_blank";
+        preview.rel = "noopener";
+        preview.textContent = "预览/打印";
+        actions.append(preview);
+      } else if (action === "copy") {
+        const copy = document.createElement("button");
+        copy.type = "button";
+        copy.textContent = "复制链接";
+        copy.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(`${window.location.origin}${publicPath}`);
+            setStatus("任务单链接已复制");
+          } catch {
+            setStatus("复制失败，请打开预览页面后复制地址");
+          }
+        });
+        actions.append(copy);
+      } else if (action === "qr") {
+        const qr = document.createElement("a");
+        qr.href = `/api/staff/orgs/${currentOrg}/task-sheets/${sheet.id}/qr.svg`;
+        qr.target = "_blank";
+        qr.rel = "noopener";
+        qr.textContent = "下载任务二维码";
+        actions.append(qr);
+      } else if (action === "withdraw") {
+        const withdraw = document.createElement("button");
+        withdraw.type = "button";
+        withdraw.textContent = "撤回任务单";
+        withdraw.addEventListener("click", async () => {
+          try {
+            await api(`/api/staff/orgs/${currentOrg}/task-sheets/${sheet.id}/withdraw`, "POST", {});
+            await refreshTaskWorkspace();
+            setStatus("任务单已撤回");
+          } catch (error) {
+            setStatus(error.message);
+          }
+        });
+        actions.append(withdraw);
+      } else if (action === "publish") {
+        const publish = document.createElement("button");
+        publish.type = "button";
+        publish.textContent = "发布任务单";
+        publish.addEventListener("click", async () => {
+          try {
+            await api(
+              `/api/staff/orgs/${currentOrg}/task-sheets/${sheet.id}/publish`,
+              "POST",
+              { version_id: latest.id },
+            );
+            await refreshTaskWorkspace();
+            setStatus("任务单已发布");
+          } catch (error) {
+            setStatus(error.message);
+          }
+        });
+        actions.append(publish);
+      } else if (action === "revise") {
+        const revise = document.createElement("button");
+        revise.type = "button";
+        revise.textContent = "创建新修订";
+        revise.addEventListener("click", async () => {
+          try {
+            await api(
+              `/api/staff/orgs/${currentOrg}/task-sheets/${sheet.id}/revisions`,
+              "POST",
+              TaskUI.revisionPayload(sheet),
+            );
+            await refreshTaskWorkspace();
+            setStatus("新修订草稿已创建，可继续发布");
+          } catch (error) {
+            setStatus(error.message);
+          }
+        });
+        actions.append(revise);
+      }
+    });
+    item.append(actions);
+  });
+}
+
+async function refreshTaskWorkspace() {
+  if (!currentOrg || !(currentRole === "teacher" || currentRole === "owner")) {
+    taskExhibitOptions.replaceChildren();
+    taskSheetList.replaceChildren();
+    return;
+  }
+  const base = `/api/staff/orgs/${currentOrg}`;
+  try {
+    const [exhibits, sheets] = await Promise.all([
+      api(`${base}/published-exhibits`),
+      api(`${base}/task-sheets`),
+    ]);
+    renderTaskExhibitOptions(exhibits);
+    renderTaskSheets(sheets);
+  } catch (error) {
+    setStatus(error.message);
+  }
+}
+
 async function refreshWorkspace(preferred = {}) {
   if (!currentOrg) return;
   const membership = membershipForOrg(currentOrg);
@@ -296,7 +507,8 @@ async function refreshWorkspace(preferred = {}) {
     fillSelect(zoneSelect, [], "");
     fillSelect(exhibitSelect, [], "");
     fillSelect(versionSelect, [], "");
-    setStatus("教师账号请在教师工作区使用，本页用于内容编辑和审核。");
+    await Promise.all([refreshTaskWorkspace(), refreshStats()]);
+    setStatus("教师账号可使用研学任务工作区。");
     return;
   }
 
@@ -316,6 +528,7 @@ async function refreshWorkspace(preferred = {}) {
     preferred.exhibitId || selectedExhibitId,
     preferred.versionId || selectedVersionId,
   );
+  await Promise.all([refreshTaskWorkspace(), refreshStats()]);
 }
 
 function applyIdentity(identity) {
@@ -591,6 +804,43 @@ document.querySelector("#restore-button").addEventListener("click", () => {
 
 document.querySelector("#revise-button").addEventListener("click", () => {
   transition("revise", {}, "已创建修订草稿");
+});
+
+taskSheetForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const exhibits = Array.from(taskExhibitOptions.querySelectorAll(".task-exhibit-option")).map((card) => {
+    const checkbox = card.querySelector("[data-task-exhibit]");
+    return {
+      id: checkbox.dataset.taskExhibit,
+      checked: checkbox.checked,
+      taskText: card.querySelector(".task-item-text").value,
+      questions: Array.from(card.querySelectorAll(".task-question-checkbox")).map((question) => ({
+        text: question.value,
+        checked: question.checked,
+      })),
+    };
+  });
+  const expiresValue = document.querySelector("#task-expires-at").value;
+  const payload = TaskUI.buildCreatePayload({
+    title: document.querySelector("#task-sheet-title").value,
+    instructions: document.querySelector("#task-sheet-instructions").value,
+    ageRange: document.querySelector("#task-age-range").value,
+    expiresAt: expiresValue ? new Date(expiresValue).toISOString() : null,
+    exhibits,
+  });
+  if (!payload.items.length) {
+    setStatus("请至少选择一个已发布展项");
+    return;
+  }
+  try {
+    const sheet = await api(`/api/staff/orgs/${currentOrg}/task-sheets`, "POST", payload);
+    taskSheetForm.reset();
+    document.querySelector("#task-age-range").value = "全年龄";
+    await refreshTaskWorkspace();
+    setStatus(`任务单“${sheet.versions[0].title}”草稿已创建`);
+  } catch (error) {
+    setStatus(error.message);
+  }
 });
 
 refreshIdentity();

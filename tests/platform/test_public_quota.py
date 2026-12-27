@@ -12,6 +12,7 @@ from app.platform.quota import (
     AI_CALL_BUDGET_CENTS,
     IdentitySecretMissing,
     InvalidQuotaReservationTransition,
+    MAX_TASK_READ_PER_MINUTE,
     PublicIdentity,
     QuotaExceeded,
     _build_upsert_statement,
@@ -109,6 +110,32 @@ def test_retrieval_minute_limit_is_enforced(identity_secret, db_session):
         check_public_rate(db_session, identity, "retrieval", now=base)
     with pytest.raises(QuotaExceeded):
         check_public_rate(db_session, identity, "retrieval", now=base)
+
+
+def test_task_read_minute_limit_is_enforced(identity_secret, db_session):
+    base = datetime(2026, 12, 27, 10, 0, tzinfo=timezone.utc)
+    identity = PublicIdentity.from_parts("192.0.2.4", "pytest-agent", now=base)
+
+    for _ in range(MAX_TASK_READ_PER_MINUTE):
+        check_public_rate(db_session, identity, "task_read", now=base)
+    with pytest.raises(QuotaExceeded):
+        check_public_rate(db_session, identity, "task_read", now=base)
+
+
+def test_task_read_and_retrieval_buckets_do_not_collide(
+    identity_secret, db_session, monkeypatch
+):
+    import app.platform.quota as quota_module
+
+    monkeypatch.setattr(quota_module, "MAX_TASK_READ_PER_MINUTE", 1)
+    base = datetime(2026, 12, 27, 10, 0, tzinfo=timezone.utc)
+    identity = PublicIdentity.from_parts("192.0.2.5", "pytest-agent", now=base)
+
+    for _ in range(30):
+        check_public_rate(db_session, identity, "retrieval", now=base)
+    with pytest.raises(QuotaExceeded):
+        check_public_rate(db_session, identity, "retrieval", now=base)
+    check_public_rate(db_session, identity, "task_read", now=base)
 
 
 def test_ai_and_retrieval_minute_buckets_do_not_collide(identity_secret, db_session, monkeypatch):

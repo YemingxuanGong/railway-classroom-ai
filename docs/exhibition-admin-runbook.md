@@ -32,6 +32,30 @@ DATABASE_URL=postgresql+psycopg://用户:密码@主机:端口/数据库名
 - 数据库迁移、备份与恢复均针对 `DATABASE_URL` 指向的实例执行。
 - 工作人员登录失败会按邮箱标识和客户端标识进行限流，失败记录以哈希形式保存，不保存明文邮箱和原始 IP。
 
+## 1.2 Render 环境变量清单
+
+Render 项目的 Environment Variables 至少应配置：
+
+```text
+APP_ENV=production
+DATABASE_URL=postgresql+psycopg://用户:密码@主机:端口/数据库名
+PUBLIC_BASE_URL=https://railway-classroom-ai.onrender.com
+LLM_API_KEY=填写有权使用的模型密钥
+LLM_BASE_URL=填写兼容 OpenAI 的接口地址
+LLM_MODEL=填写服务商模型名
+LLM_TIMEOUT_SECONDS=30
+ANONYMOUS_IDENTITY_SECRET=至少32字节随机密钥
+TRUST_PROXY_HEADERS=true
+TRUST_PROXY_HOPS=1
+PLATFORM_MONTHLY_BUDGET_CENTS=250000
+```
+
+- 数据库连接串、模型密钥和匿名标识密钥只保存在 Render 密钥管理中，不写入代码、前端脚本、README 或提交历史。
+- `PUBLIC_BASE_URL` 必须设置为访客实际访问的固定公网地址；否则展项和任务二维码可能指向本地或临时域名。
+- `render.yaml` 会生成 `ANONYMOUS_IDENTITY_SECRET` 并设置 `PUBLIC_BASE_URL`、代理与预算变量；模型变量和数据库连接串需要在 Render 页面单独配置。
+- `BOOTSTRAP_OWNER_PASSWORD` 与 `BOOTSTRAP_EDITOR_PASSWORD` 仅用于首次创建演示机构账号，确认登录后立即删除。
+- Render 每次部署启动时会执行 `python -m app.platform.bootstrap`，在设置 `DATABASE_URL` 后自动运行 Alembic 迁移到最新版本。
+
 ## 2. 创建机构和工作人员
 
 下面的命令会通过交互提示输入密码，密码不会出现在命令行或日志中。
@@ -64,6 +88,22 @@ python -m app.platform.cli assign-role --email reviewer@example.invalid --org hu
 - 审核员选择展馆、展区、展项后，在内容版本选择器中选中当前发布版本，填写撤回原因并点击“撤回”。
 - 编辑可以在内容版本选择器中选择已发布、已被替代或已撤回版本，再点击“恢复为新草稿”；恢复操作不会修改历史版本。
 
+## 5.1 教师任务单与匿名统计
+
+- 机构负责人和教师登录 `/admin` 后进入“研学任务单”区域，填写标题、说明、适用年龄和可选有效期，只能选择本机构当前已发布展项及其推荐问题。
+- 创建后先保存为草稿；点击“发布任务单”后生成可分享的活动码链接和任务二维码。二维码编码 `/task/{活动码}`，撤回或失效后不再允许下载二维码。
+- 教师可预览/打印任务页面、复制链接、下载二维码和撤回任务单。教师任务单只提供文字浏览，不收集学生姓名、答案、成绩，也不计算完成率。
+- 负责人、教师和审核员可在管理页“匿名使用统计”区域查看本机构数据；编辑角色不能读取统计 API。
+- 统计默认最近 30 天，可按 UTC 日期筛选，单次最多 366 天。统计只保存机构和日期聚合计数，不保存问题原文、原始 IP、账号或学生信息。
+- “任务页面访问次数”只表示公开任务 API 被打开的次数，不是学生人数或完成率。
+
+## 5.2 展项撤回与任务失效
+
+- 任务单快照记录创建时引用的展项和 `content_version_id`，不会随展项修订自动漂移。
+- 公开任务接口每次读取都会核对引用版本仍属于该机构展项，且处于已发布或已被正常替代的状态；同时展项必须仍有当前已发布版本。展项被撤回、任务单被撤回或过期，或任务引用的版本本身被撤回时，公开任务 API 立即返回 404，任务页面显示不可用并清理已核对的浏览器缓存；任务打开计数不会继续增加，工作人员也不再允许下载二维码。
+- 展项正常发布新版本后，已有任务单仍按固定快照继续公开。若教师希望任务单使用新版内容，需要创建并发布新的任务版本；历史任务版本不会被静默改写。
+- 浏览器已缓存的旧文字在设备离线时可能仍能只读查看；下一次联网请求收到 404 后会清理 Cache Storage 和 localStorage。系统无法在设备未联网时远程擦除本机缓存，因此正式运营时应向访客说明这一弱网限制。
+
 ## 6. 备份
 
 使用数据库自己的备份命令。SQLite 可直接复制 `data/platform.db`，PostgreSQL 使用管理平台的定时备份和恢复能力。恢复后重新执行 `alembic upgrade head` 检查结构一致。
@@ -85,6 +125,14 @@ TRUST_PROXY_HOPS=1
 PLATFORM_MONTHLY_BUDGET_CENTS=250000
 ```
 
-Render Blueprint 会生成 `ANONYMOUS_IDENTITY_SECRET` 并设置后三项。已有服务需要手动同步 Blueprint 或在 Render Environment 中补充。没有 `ANONYMOUS_IDENTITY_SECRET` 时公开接口返回 503，已发布内容和访问保护不会被绕过。
+Render Blueprint 会生成 `ANONYMOUS_IDENTITY_SECRET` 并设置后三项。已有服务需要手动同步 Blueprint 或在 Render Environment 中补充。没有 `ANONYMOUS_IDENTITY_SECRET` 时公开接口返回 503，已发布内容和访问保护不会被绕过。公开展项读取与公开任务读取每分钟各 30 次，反馈每分钟 10 次，匿名 AI 每分钟 5 次且每日 5 次；被拒绝的公开任务请求不会增加任务页面访问次数。
 
 回答记录保留 24 小时，反馈及其问题和回答快照保留 90 天，聚合用量计数长期保留。到期清理可调用 `app.platform.retention.purge_expired_public_data`；正式运营时应由计划任务按日执行并记录处理数量。
+
+## 7.1 弱网缓存与部署验证
+
+- `/sw.js`、`/manifest.webmanifest`、`/offline-cache.js`、`/app-icon.svg`、`/exhibit.html` 和 `/task.html` 由服务端显式提供；`/sw.js` 返回 `Cache-Control: no-cache` 与 `Service-Worker-Allowed: /`。
+- 生产环境必须使用 HTTPS；Render 默认提供 HTTPS。更新公开页面外壳或缓存清单时，修改 `public/offline-cache.js` 中的 `CACHE_VERSION` 并重新部署。
+- 上线后先在手机浏览器在线打开一个已发布展项及一个有效任务单，再开启飞行模式验证：已访问页面可以只读查看，问题输入被禁用但已输入文字保留，反馈与提问不会离线提交。
+- 恢复网络后页面会自动重新请求当前内容版本；若内容已撤回或替换，公开接口返回 404，页面清除旧文字与本地缓存。
+- 不要把模型回答、密钥或完整离线问答设计成缓存内容；当前离线能力只覆盖已审核文字、来源摘要、任务单和版本号。

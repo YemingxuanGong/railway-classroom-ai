@@ -18,6 +18,8 @@ if config.config_file_name is not None:
 from app.platform.db import Base
 from app.platform import models  # noqa: F401
 from app.platform import public_models  # noqa: F401
+from app.platform import stats_models  # noqa: F401
+from app.platform import task_models  # noqa: F401
 
 target_metadata = Base.metadata
 
