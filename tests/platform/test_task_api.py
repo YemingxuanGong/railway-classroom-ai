@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.platform.db import get_session
 from app.platform.security import hash_password
-from app.platform.task_models import TaskOpenCounter
+from app.platform.task_models import TaskOpenCounter, TaskSheetVersion
 from tests.platform.factories import publish_valid_version, seed_org_roles
 
 
@@ -309,6 +309,75 @@ assert.equal(ui.mode(sheet, new Date('2026-12-31T16:00:00Z')), 'expired');
         ["node", "-e", script, json.dumps(staff_sheet)],
         cwd=ROOT,
         env=env,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_task_api_normalizes_offset_expiry_to_utc_before_storage(
+    api_client, db_session
+):
+    fixture = seed_org_roles(
+        db_session,
+        slug="task-offset-utc",
+        password_hash=hash_password("safe-password"),
+    )
+    publish_valid_version(db_session, fixture)
+    csrf = login(api_client, fixture.owner.email)
+    expires_at = datetime(
+        2030, 12, 31, 23, 59, tzinfo=timezone(timedelta(hours=8))
+    )
+    expected_utc = datetime(2030, 12, 31, 15, 59, tzinfo=timezone.utc)
+    body = task_body(fixture)
+    body["expires_at"] = expires_at.isoformat()
+
+    created = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/task-sheets",
+        headers={"X-CSRF-Token": csrf},
+        json=body,
+    )
+    assert created.status_code == 200
+    sheet = created.json()
+    version_id = sheet["versions"][0]["id"]
+    assert sheet["versions"][0]["expires_at"] == "2030-12-31T15:59:00Z"
+
+    db_session.expire_all()
+    stored = db_session.get(TaskSheetVersion, version_id).expires_at
+    if stored.tzinfo is not None:
+        stored = stored.astimezone(timezone.utc).replace(tzinfo=None)
+    assert stored == expected_utc.replace(tzinfo=None)
+
+    published = api_client.post(
+        f"/api/staff/orgs/{fixture.org.slug}/task-sheets/{sheet['id']}/publish",
+        headers={"X-CSRF-Token": csrf},
+        json={"version_id": version_id},
+    )
+    assert published.status_code == 200
+    staff_sheet = api_client.get(
+        f"/api/staff/orgs/{fixture.org.slug}/task-sheets/{sheet['id']}"
+    ).json()
+    assert staff_sheet["expires_at"] == "2030-12-31T15:59:00Z"
+    assert staff_sheet["versions"][0]["expires_at"] == "2030-12-31T15:59:00Z"
+
+    public = api_client.get(f"/api/public/tasks/{sheet['activity_code']}")
+    assert public.status_code == 200
+    assert public.json()["expires_at"] == "2030-12-31T15:59:00Z"
+
+    script = r"""
+const assert = require('node:assert/strict');
+const ui = require('./public/task-ui.js');
+const sheet = JSON.parse(process.argv[1]);
+assert.equal(Intl.DateTimeFormat().resolvedOptions().timeZone, 'Asia/Shanghai');
+assert.equal(ui.mode(sheet, new Date('2030-12-31T15:58:00Z')), 'active');
+assert.equal(ui.mode(sheet, new Date('2030-12-31T16:00:00Z')), 'expired');
+"""
+    result = subprocess.run(
+        ["node", "-e", script, json.dumps(staff_sheet)],
+        cwd=ROOT,
+        env={**os.environ, "TZ": "Asia/Shanghai"},
         text=True,
         encoding="utf-8",
         errors="replace",

@@ -51,6 +51,15 @@ def _aware(value: datetime | None) -> datetime | None:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
+def _utc_or_none(value: datetime | None) -> datetime | None:
+    """在写库前统一为 UTC，避免 SQLite 丢弃偏移后把墙上时间误当成 UTC。"""
+
+    if value is None:
+        return None
+    aware = _aware(value)
+    return aware.astimezone(timezone.utc)
+
+
 def _assert_task_role(db: Session, organization_id: str, user_id: str) -> None:
     membership = db.query(Membership).filter_by(
         organization_id=organization_id, user_id=user_id
@@ -141,7 +150,7 @@ def _add_version(
         title=payload.title,
         instructions=payload.instructions,
         age_range=payload.age_range,
-        expires_at=payload.expires_at,
+        expires_at=_utc_or_none(payload.expires_at),
         created_by=actor_id,
     )
     db.add(version)
