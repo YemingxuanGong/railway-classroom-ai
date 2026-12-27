@@ -1,0 +1,1029 @@
+/* 铁路小课堂铁路展馆主题：米白纸感、轨道钢色、鼠尾草绿与信号赭橙。 */
+:root {
+  --rail-paper: #f5f1e8;
+  --rail-paper-deep: #ece6da;
+  --rail-surface: #fffdf8;
+  --rail-ink: #263f3f;
+  --rail-ink-soft: #526967;
+  --rail-muted: #71817c;
+  --rail-forest: #365654;
+  --rail-steel: #48615e;
+  --rail-sage: #afc4b6;
+  --rail-sage-deep: #6f8f7c;
+  --rail-sage-pale: #e3ece5;
+  --rail-rust: #c56837;
+  --rail-rust-pale: #f3e3d8;
+  --rail-gold: #c59a3f;
+  --rail-line: #d7d2c5;
+  --rail-shadow: 0 18px 48px rgba(54, 86, 84, 0.11);
+}
+
+body.rail-page {
+  position: relative;
+  color: var(--rail-ink);
+  background: var(--rail-paper);
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}
+
+/* 页面最上方的钢轨与轨枕。 */
+body.rail-page::before {
+  display: block;
+  width: 100%;
+  height: 22px;
+  background:
+    linear-gradient(90deg, var(--rail-forest), var(--rail-forest)) 0 5px / 100% 2px no-repeat,
+    linear-gradient(90deg, var(--rail-forest), var(--rail-forest)) 0 15px / 100% 2px no-repeat,
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 24px,
+      rgba(197, 104, 55, 0.9) 24px 29px,
+      transparent 29px 48px
+    ) 0 2px / 100% 18px no-repeat;
+  content: "";
+}
+
+body.rail-page a {
+  text-underline-offset: 0.22em;
+}
+
+body.rail-page :focus-visible {
+  outline: 3px solid rgba(197, 104, 55, 0.48);
+  outline-offset: 3px;
+}
+
+body.rail-page button,
+body.rail-page .button {
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+body.rail-page button:not(:disabled):hover,
+body.rail-page .button:hover {
+  transform: translateY(-1px);
+}
+
+/* 首页：站牌、列车插画与线路图。 */
+body.rail-home {
+  background:
+    linear-gradient(180deg, #f8f4eb 0%, #f3eee4 50%, #edf3ee 100%);
+}
+
+body.rail-home .site-header {
+  padding-top: 24px;
+}
+
+body.rail-home .brand-mark {
+  overflow: hidden;
+  padding: 0;
+  background: transparent;
+}
+
+body.rail-home .brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+body.rail-home .brand strong {
+  color: var(--rail-forest);
+}
+
+body.rail-home .stage-label {
+  position: relative;
+  padding: 9px 16px 9px 42px;
+  border: 1px solid rgba(245, 241, 232, 0.25);
+  border-radius: 10px;
+  color: var(--rail-paper);
+  background: var(--rail-forest);
+  font-weight: 700;
+  box-shadow: 0 8px 22px rgba(54, 86, 84, 0.15);
+}
+
+body.rail-home .stage-label::before {
+  position: absolute;
+  top: 50%;
+  left: 15px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--rail-rust);
+  box-shadow: 0 0 0 5px rgba(197, 104, 55, 0.2);
+  content: "";
+  transform: translateY(-50%);
+}
+
+body.rail-home .hero {
+  position: relative;
+  min-height: 610px;
+  padding: 78px 0 74px;
+  grid-template-columns: minmax(0, 1.12fr) minmax(320px, 0.78fr);
+}
+
+.rail-hero-art {
+  position: absolute;
+  right: -34px;
+  bottom: -4px;
+  z-index: 0;
+  width: min(74%, 820px);
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 18px 22px rgba(54, 86, 84, 0.08));
+}
+
+body.rail-home .hero-copy,
+body.rail-home .status-card {
+  position: relative;
+  z-index: 1;
+}
+
+body.rail-home .hero-copy {
+  padding: clamp(28px, 4vw, 48px);
+  border: 1px solid rgba(54, 86, 84, 0.18);
+  border-radius: 30px;
+  background: rgba(255, 253, 248, 0.87);
+  box-shadow: var(--rail-shadow);
+  backdrop-filter: blur(8px);
+}
+
+body.rail-home .hero-copy h1 {
+  color: var(--rail-ink);
+  font-size: clamp(2.6rem, 5vw, 4.2rem);
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+}
+
+body.rail-home .hero-copy h1::after {
+  display: block;
+  width: 96px;
+  height: 5px;
+  margin-top: 22px;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--rail-rust), var(--rail-rust)) 0 0 / 45px 5px no-repeat,
+    linear-gradient(var(--rail-forest), var(--rail-forest)) 52px 0 / 44px 5px no-repeat;
+  content: "";
+}
+
+body.rail-home .eyebrow,
+body.rail-home .card-kicker {
+  color: var(--rail-rust);
+}
+
+body.rail-home .lead {
+  max-width: 630px;
+  color: var(--rail-ink-soft);
+}
+
+body.rail-home .button.primary,
+body.rail-home #upload-button,
+body.rail-home #retrieve-button,
+body.rail-home #qa-button {
+  border-radius: 999px;
+  color: var(--rail-surface);
+  background: var(--rail-forest);
+  box-shadow: 0 8px 20px rgba(54, 86, 84, 0.18);
+}
+
+body.rail-home #qa-button {
+  background: var(--rail-rust);
+}
+
+body.rail-home .button.secondary {
+  border: 1px solid var(--rail-sage-deep);
+  border-radius: 999px;
+  color: var(--rail-forest);
+  background: rgba(255, 253, 248, 0.7);
+}
+
+/* 实时状态卡做成站台发车信息牌。 */
+body.rail-home .status-card {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 26px;
+  color: var(--rail-surface);
+  background: var(--rail-forest);
+  box-shadow: 0 24px 60px rgba(54, 86, 84, 0.22);
+}
+
+body.rail-home .status-card::before {
+  display: block;
+  margin: -4px 0 18px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: #f8e5d7;
+  background: rgba(255, 253, 248, 0.1);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  content: "PLATFORM 01  /  LIVE SERVICE";
+}
+
+body.rail-home .status-card h2,
+body.rail-home .status-card .card-kicker {
+  color: var(--rail-surface);
+}
+
+body.rail-home .status-card .card-kicker {
+  color: #e8b88f;
+}
+
+body.rail-home .status-list > div {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+body.rail-home .status-list dt {
+  color: rgba(255, 253, 248, 0.62);
+}
+
+body.rail-home .status-list dd {
+  color: var(--rail-surface);
+}
+
+body.rail-home .status-note {
+  color: #d8e4df;
+  background: rgba(255, 253, 248, 0.1);
+}
+
+body.rail-home .status-pill.online {
+  color: #f5fff9;
+  background: #5f8e76;
+}
+
+body.rail-home .status-pill.checking {
+  color: #4d3b13;
+  background: #e4c46f;
+}
+
+body.rail-home .status-pill.offline {
+  color: #fff5ef;
+  background: #a95b45;
+}
+
+/* 知识范围做成一条五个站点的科普线路。 */
+body.rail-home .topics {
+  position: relative;
+  margin-bottom: 54px;
+  padding: clamp(28px, 4vw, 48px);
+  overflow: hidden;
+  border: 1px solid rgba(54, 86, 84, 0.18);
+  border-radius: 30px;
+  background: var(--rail-sage-pale);
+}
+
+body.rail-home .topics::after {
+  position: absolute;
+  top: 156px;
+  right: 5%;
+  left: 5%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(54, 86, 84, 0.22);
+  content: "";
+}
+
+body.rail-home .topics .section-heading,
+body.rail-home .topic-grid {
+  position: relative;
+  z-index: 1;
+}
+
+body.rail-home .topic-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+body.rail-home .topic-card {
+  position: relative;
+  min-height: 212px;
+  padding: 42px 20px 22px;
+  border: 1px solid rgba(54, 86, 84, 0.16);
+  border-radius: 18px;
+  background: rgba(255, 253, 248, 0.86);
+  box-shadow: 0 10px 24px rgba(54, 86, 84, 0.08);
+}
+
+body.rail-home .topic-card::before {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  border: 5px solid var(--rail-surface);
+  border-radius: 50%;
+  background: var(--rail-rust);
+  box-shadow: 0 0 0 2px var(--rail-forest);
+  content: "";
+  transform: translateX(-50%);
+}
+
+body.rail-home .topic-card:nth-child(even)::before {
+  background: var(--rail-sage-deep);
+}
+
+body.rail-home .topic-number {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  color: var(--rail-rust);
+}
+
+body.rail-home .topic-card h3 {
+  margin: 14px 0 8px;
+  color: var(--rail-forest);
+}
+
+body.rail-home .roadmap {
+  padding: clamp(26px, 4vw, 44px);
+  border: 1px dashed rgba(54, 86, 84, 0.35);
+  border-radius: 24px;
+  background: rgba(255, 253, 248, 0.72);
+}
+
+body.rail-home .roadmap-list li {
+  position: relative;
+  border-color: rgba(54, 86, 84, 0.15);
+}
+
+body.rail-home .roadmap-list li > span {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--rail-sage-deep);
+  border-radius: 50%;
+  color: var(--rail-surface);
+  background: var(--rail-sage-deep);
+  font-size: 0.78rem;
+}
+
+body.rail-home .roadmap-list .current > span {
+  border-color: var(--rail-rust);
+  background: var(--rail-rust);
+}
+
+/* 资料窗口与检索窗口做成两张浅色车票。 */
+body.rail-home .document-panel,
+body.rail-home .retrieval-panel {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(54, 86, 84, 0.2);
+  border-radius: 28px;
+  box-shadow: var(--rail-shadow);
+}
+
+body.rail-home .document-panel {
+  color: var(--rail-ink);
+  background: var(--rail-rust-pale);
+}
+
+body.rail-home .retrieval-panel {
+  color: var(--rail-ink);
+  background: var(--rail-sage-pale);
+}
+
+body.rail-home .document-panel::before,
+body.rail-home .document-panel::after,
+body.rail-home .retrieval-panel::before,
+body.rail-home .retrieval-panel::after {
+  position: absolute;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(54, 86, 84, 0.16);
+  border-radius: 50%;
+  background: var(--rail-paper);
+  content: "";
+  transform: translateY(-50%);
+}
+
+body.rail-home .document-panel::before,
+body.rail-home .retrieval-panel::before {
+  left: -17px;
+}
+
+body.rail-home .document-panel::after,
+body.rail-home .retrieval-panel::after {
+  right: -17px;
+}
+
+body.rail-home .document-intro h2,
+body.rail-home .retrieval-intro h2 {
+  color: var(--rail-ink);
+}
+
+body.rail-home .document-intro > p:not(.card-kicker),
+body.rail-home .document-rules {
+  color: var(--rail-ink-soft);
+}
+
+body.rail-home .document-workbench,
+body.rail-home .retrieval-workbench {
+  border: 1px solid rgba(54, 86, 84, 0.14);
+  border-radius: 18px;
+  background: rgba(255, 253, 248, 0.84);
+  box-shadow: 0 12px 26px rgba(54, 86, 84, 0.08);
+}
+
+body.rail-home .retrieval-intro p:not(.card-kicker),
+body.rail-home .retrieval-rules {
+  color: var(--rail-ink-soft);
+}
+
+body.rail-home .sample-questions button {
+  border-color: rgba(54, 86, 84, 0.22);
+  color: var(--rail-forest);
+  background: var(--rail-sage-pale);
+}
+
+body.rail-home .result-card {
+  border-color: rgba(54, 86, 84, 0.17);
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.9);
+}
+
+body.rail-home footer {
+  margin-top: 30px;
+  padding: 26px 0 44px;
+  border-top-style: dashed;
+  border-color: rgba(54, 86, 84, 0.28);
+}
+
+/* 展项页：站名标识、列车车厢与证据票签。 */
+body.rail-exhibit {
+  background:
+    linear-gradient(180deg, #f8f4eb 0%, #eef3ed 76%, #f5f1e8 100%);
+}
+
+body.rail-exhibit .exhibit-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-top: 16px;
+  padding-bottom: 16px;
+  border-bottom: 5px solid var(--rail-rust);
+  background: var(--rail-forest);
+  box-shadow: 0 10px 26px rgba(54, 86, 84, 0.18);
+}
+
+body.rail-exhibit .exhibit-header a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+body.rail-exhibit .exhibit-header a::before {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: url("/app-icon.svg") center / cover no-repeat;
+  content: "";
+}
+
+body.rail-exhibit .exhibit-header span {
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 253, 248, 0.25);
+  border-radius: 999px;
+  color: var(--rail-paper);
+  background: rgba(255, 253, 248, 0.1);
+}
+
+body.rail-exhibit main {
+  width: min(780px, calc(100% - 24px));
+  margin-top: 28px;
+}
+
+body.rail-exhibit .hero-card {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 26px 36px;
+  border: 1px solid rgba(54, 86, 84, 0.18);
+  border-top: 8px solid var(--rail-rust);
+  border-radius: 22px;
+  background: var(--rail-surface);
+  box-shadow: 0 16px 40px rgba(54, 86, 84, 0.11);
+}
+
+body.rail-exhibit .hero-card::after {
+  position: absolute;
+  right: 24px;
+  bottom: 15px;
+  left: 24px;
+  height: 11px;
+  background:
+    linear-gradient(var(--rail-forest), var(--rail-forest)) 0 1px / 100% 2px no-repeat,
+    linear-gradient(var(--rail-forest), var(--rail-forest)) 0 8px / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 18px, rgba(197, 104, 55, 0.85) 18px 22px, transparent 22px 38px);
+  content: "";
+}
+
+body.rail-exhibit .hero-card h1 {
+  max-width: 650px;
+  color: var(--rail-forest);
+}
+
+body.rail-exhibit .guide-card,
+body.rail-exhibit .ask-card,
+body.rail-exhibit .answer-card,
+body.rail-exhibit .evidence-section,
+body.rail-exhibit .feedback-card {
+  border: 1px solid rgba(54, 86, 84, 0.16);
+  border-radius: 22px;
+  background: rgba(255, 253, 248, 0.9);
+  box-shadow: 0 12px 32px rgba(54, 86, 84, 0.08);
+}
+
+body.rail-exhibit .guide-card {
+  background: var(--rail-sage-pale);
+}
+
+body.rail-exhibit .mode-switcher {
+  position: relative;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+body.rail-exhibit .mode-switcher::before {
+  position: absolute;
+  right: 4%;
+  bottom: 2px;
+  left: 4%;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(54, 86, 84, 0.25);
+  content: "";
+}
+
+body.rail-exhibit .mode-switcher button {
+  position: relative;
+  z-index: 1;
+  border-color: rgba(54, 86, 84, 0.22);
+  border-radius: 999px;
+  color: var(--rail-forest);
+  background: var(--rail-surface);
+  font-weight: 700;
+}
+
+body.rail-exhibit .mode-switcher button.active {
+  border-color: var(--rail-rust);
+  background: var(--rail-rust);
+  box-shadow: 0 7px 18px rgba(197, 104, 55, 0.22);
+}
+
+body.rail-exhibit .ask-card {
+  background: var(--rail-rust-pale);
+}
+
+body.rail-exhibit .suggested-questions button {
+  border-color: rgba(54, 86, 84, 0.2);
+  color: var(--rail-forest);
+  background: rgba(255, 253, 248, 0.8);
+}
+
+body.rail-exhibit .primary,
+body.rail-exhibit .ask-card > button {
+  border-radius: 999px;
+  background: var(--rail-forest);
+}
+
+body.rail-exhibit .evidence-card {
+  border-color: rgba(54, 86, 84, 0.18);
+  border-radius: 14px;
+  background: var(--rail-surface);
+}
+
+body.rail-exhibit .citation-button {
+  background: var(--rail-sage-deep);
+}
+
+body.rail-exhibit .privacy-note {
+  padding: 14px 16px;
+  border-left: 5px solid var(--rail-rust);
+  border-radius: 0 12px 12px 0;
+  color: var(--rail-ink-soft);
+  background: rgba(243, 227, 216, 0.72);
+}
+
+/* 研学任务页：一张真正的研学车票。 */
+body.rail-task {
+  background:
+    linear-gradient(180deg, #f7f3e9 0%, #edf3ed 100%);
+}
+
+body.rail-task .task-shell {
+  position: relative;
+  width: min(780px, calc(100% - 26px));
+  margin-top: 32px;
+  padding: 26px 34px 50px;
+  border: 1px solid rgba(54, 86, 84, 0.2);
+  border-radius: 28px;
+  background: var(--rail-surface);
+  box-shadow: var(--rail-shadow);
+}
+
+body.rail-task .task-shell::before,
+body.rail-task .task-shell::after {
+  position: absolute;
+  top: 132px;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(54, 86, 84, 0.18);
+  border-radius: 50%;
+  background: var(--rail-paper);
+  content: "";
+  transform: translateY(-50%);
+}
+
+body.rail-task .task-shell::before { left: -15px; }
+body.rail-task .task-shell::after { right: -15px; }
+
+.ticket-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -8px 0 20px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  color: #f9e8db;
+  background: var(--rail-forest);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.ticket-ribbon strong {
+  color: var(--rail-surface);
+  font-size: 0.82rem;
+}
+
+body.rail-task .task-header {
+  margin: 0 -34px;
+  padding: 24px 34px 22px;
+  border: 0;
+  border-top: 1px solid rgba(255, 253, 248, 0.18);
+  border-bottom: 6px solid var(--rail-rust);
+  color: var(--rail-surface);
+  background: var(--rail-forest);
+}
+
+body.rail-task .task-header .eyebrow {
+  color: #e8b38b;
+}
+
+body.rail-task .task-header h1 {
+  color: var(--rail-surface);
+  font-family: "Microsoft YaHei", sans-serif;
+}
+
+body.rail-task #task-meta {
+  color: #d9e5df;
+}
+
+body.rail-task #task-content {
+  margin-top: 28px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+body.rail-task .task-notice {
+  padding: 14px 16px;
+  border-left: 5px solid var(--rail-rust);
+  border-radius: 0 12px 12px 0;
+  background: var(--rail-rust-pale);
+}
+
+body.rail-task .task-items {
+  position: relative;
+  margin-left: 18px;
+  padding-left: 28px;
+  counter-reset: task;
+}
+
+body.rail-task .task-items::before {
+  position: absolute;
+  top: 22px;
+  bottom: 22px;
+  left: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: rgba(54, 86, 84, 0.28);
+  content: "";
+}
+
+body.rail-task .task-item {
+  position: relative;
+  margin: 0 0 18px;
+  padding: 18px 18px 18px 22px;
+  border: 1px solid rgba(54, 86, 84, 0.17);
+  border-radius: 16px;
+  background: var(--rail-sage-pale);
+  counter-increment: task;
+}
+
+body.rail-task .task-item::before {
+  position: absolute;
+  top: 22px;
+  left: -39px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 4px solid var(--rail-surface);
+  border-radius: 50%;
+  color: var(--rail-surface);
+  background: var(--rail-rust);
+  box-shadow: 0 0 0 2px var(--rail-forest);
+  content: counter(task);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+body.rail-task .task-item h3::before {
+  content: "";
+}
+
+body.rail-task #task-content h2,
+body.rail-task .task-item h3 {
+  color: var(--rail-forest);
+}
+
+body.rail-task .task-expiry {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px dashed rgba(54, 86, 84, 0.3);
+}
+
+/* 管理工作区：调度室与纸质台账。 */
+body.rail-admin {
+  background:
+    linear-gradient(180deg, #f7f3e9 0%, #edf3ed 100%);
+}
+
+body.rail-admin .shell {
+  width: min(1120px, calc(100% - 30px));
+  margin-top: 28px;
+}
+
+body.rail-admin .shell > header {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 22px;
+  padding: 26px 30px 24px;
+  border-left: 8px solid var(--rail-rust);
+  border-radius: 20px;
+  color: var(--rail-surface);
+  background: var(--rail-forest);
+  box-shadow: 0 16px 38px rgba(54, 86, 84, 0.18);
+}
+
+body.rail-admin .shell > header::after {
+  position: absolute;
+  right: 26px;
+  bottom: 16px;
+  width: 128px;
+  height: 12px;
+  background:
+    linear-gradient(var(--rail-paper), var(--rail-paper)) 0 1px / 100% 2px no-repeat,
+    linear-gradient(var(--rail-paper), var(--rail-paper)) 0 9px / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 15px, rgba(197, 104, 55, 0.9) 15px 19px, transparent 19px 32px);
+  content: "";
+  opacity: 0.75;
+}
+
+body.rail-admin .shell > header h1 {
+  color: var(--rail-surface);
+}
+
+body.rail-admin .shell > header p {
+  margin: 2px 0;
+  color: #d8e5df;
+}
+
+body.rail-admin .panel,
+body.rail-admin .subpanel,
+body.rail-admin .stats-workspace {
+  border: 1px solid rgba(54, 86, 84, 0.17);
+  border-radius: 18px;
+  background: rgba(255, 253, 248, 0.92);
+  box-shadow: 0 10px 28px rgba(54, 86, 84, 0.07);
+}
+
+body.rail-admin .subpanel,
+body.rail-admin .stats-workspace {
+  background: var(--rail-sage-pale);
+}
+
+body.rail-admin h2,
+body.rail-admin h3,
+body.rail-admin legend,
+body.rail-admin .subpanel h3 {
+  color: var(--rail-forest);
+}
+
+body.rail-admin input,
+body.rail-admin textarea,
+body.rail-admin select {
+  border-color: #bdcbc3;
+  border-radius: 9px;
+  background: var(--rail-surface);
+}
+
+body.rail-admin input:focus,
+body.rail-admin textarea:focus,
+body.rail-admin select:focus {
+  border-color: var(--rail-rust);
+  outline: 3px solid rgba(197, 104, 55, 0.14);
+}
+
+body.rail-admin button {
+  border-radius: 9px;
+  background: var(--rail-forest);
+}
+
+body.rail-admin #submit-version-button,
+body.rail-admin #approve-button {
+  background: var(--rail-rust);
+}
+
+body.rail-admin #restore-button {
+  background: var(--rail-sage-deep);
+}
+
+body.rail-admin #revise-button {
+  background: #4b6967;
+}
+
+body.rail-admin #withdraw-button {
+  background: #97533e;
+}
+
+body.rail-admin .item {
+  border-left-color: var(--rail-rust);
+  border-radius: 0 10px 10px 0;
+  background: rgba(255, 253, 248, 0.82);
+}
+
+body.rail-admin .task-exhibit-option {
+  border-color: rgba(54, 86, 84, 0.18);
+  border-radius: 12px;
+  background: var(--rail-surface);
+}
+
+body.rail-admin .stats-workspace {
+  padding: 20px;
+}
+
+/* 隐私页：保持明亮的展馆须知。 */
+body.rail-privacy .privacy-header {
+  background: var(--rail-forest);
+  border-bottom: 5px solid var(--rail-rust);
+}
+
+body.rail-privacy .privacy-hero {
+  color: var(--rail-ink);
+  background: linear-gradient(135deg, var(--rail-sage-pale), #f5ece3);
+  border: 1px solid rgba(54, 86, 84, 0.18);
+}
+
+body.rail-privacy .privacy-hero .eyebrow {
+  color: var(--rail-rust);
+}
+
+body.rail-privacy .privacy-hero .version {
+  color: var(--rail-muted);
+}
+
+body.rail-privacy section {
+  border-color: rgba(54, 86, 84, 0.16);
+  border-radius: 20px;
+  background: rgba(255, 253, 248, 0.92);
+  box-shadow: 0 10px 28px rgba(54, 86, 84, 0.06);
+}
+
+body.rail-privacy h2 {
+  color: var(--rail-forest);
+}
+
+body.rail-privacy th {
+  background: var(--rail-forest);
+}
+
+body.rail-privacy tbody tr:nth-child(even) {
+  background: var(--rail-sage-pale);
+}
+
+body.rail-privacy .link-line {
+  background: var(--rail-sage-pale);
+  border-left-color: var(--rail-rust);
+}
+
+body.rail-privacy a {
+  color: #755032;
+}
+
+@media (max-width: 960px) {
+  body.rail-home .hero {
+    grid-template-columns: 1fr;
+    padding-bottom: 44px;
+  }
+
+  .rail-hero-art {
+    right: -90px;
+    bottom: 310px;
+    width: 760px;
+    opacity: 0.3;
+  }
+
+  body.rail-home .topic-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  body.rail-page::before {
+    height: 18px;
+  }
+
+  body.rail-home .hero {
+    min-height: auto;
+    padding-top: 44px;
+  }
+
+  body.rail-home .hero-copy {
+    padding: 26px 22px;
+    border-radius: 22px;
+  }
+
+  body.rail-home .topics {
+    padding: 26px 18px 22px;
+    border-radius: 22px;
+  }
+
+  body.rail-home .topics::after {
+    display: none;
+  }
+
+  body.rail-home .topic-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  body.rail-home .topic-card {
+    min-height: 188px;
+    padding: 36px 14px 18px;
+  }
+
+  body.rail-home .topic-card::before {
+    top: 12px;
+    left: 18px;
+    transform: none;
+  }
+
+  body.rail-home .document-panel,
+  body.rail-home .retrieval-panel {
+    padding: 22px 18px;
+    border-radius: 22px;
+  }
+
+  body.rail-home .document-panel::before,
+  body.rail-home .document-panel::after,
+  body.rail-home .retrieval-panel::before,
+  body.rail-home .retrieval-panel::after {
+    display: none;
+  }
+
+  body.rail-task .task-shell {
+    margin-top: 18px;
+    padding: 20px 18px 38px;
+    border-radius: 22px;
+  }
+
+  body.rail-task .task-header {
+    margin: 0 -18px;
+    padding: 22px 20px 20px;
+  }
+
+  body.rail-task .task-shell::before,
+  body.rail-task .task-shell::after {
+    display: none;
+  }
+
+  body.rail-admin .shell > header {
+    padding: 22px 20px;
+  }
+
+  body.rail-admin .shell > header::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  body.rail-page button,
+  body.rail-page .button {
+    transition: none;
+  }
+}

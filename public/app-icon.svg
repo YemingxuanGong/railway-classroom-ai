@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="铁路小课堂">
-  <rect width="512" height="512" rx="104" fill="#123c4a"/>
-  <path d="M142 108h228c34 0 62 28 62 62v172H80V170c0-34 28-62 62-62Z" fill="#fffdf8"/>
-  <path d="M126 198h260v58H126z" fill="#e36a36"/>
-  <circle cx="162" cy="336" r="34" fill="#172328"/>
-  <circle cx="350" cy="336" r="34" fill="#172328"/>
-  <path d="M114 416h284v42H114zM148 458h44l-30 34h-48zm172 0h44l34 34h-48z" fill="#fffdf8"/>
+  <rect width="512" height="512" rx="112" fill="#f5f1e8"/>
+  <rect x="34" y="34" width="444" height="444" rx="92" fill="#fffdf8" stroke="#365654" stroke-width="18"/>
+  <path d="M178 410C193 332 213 256 242 176M334 410C319 332 299 256 270 176" fill="none" stroke="#365654" stroke-width="24" stroke-linecap="round"/>
+  <path d="M191 374h130M210 320h92M228 266h56M240 216h32" fill="none" stroke="#c56837" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="256" cy="154" r="42" fill="#365654"/>
+  <circle cx="256" cy="154" r="21" fill="#d9a645"/>
+  <circle cx="392" cy="122" r="25" fill="#c56837"/>
+  <path d="M392 147v82" stroke="#365654" stroke-width="16" stroke-linecap="round"/>
 </svg>

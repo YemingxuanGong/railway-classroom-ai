@@ -322,6 +322,20 @@ def stylesheet() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "styles.css", media_type="text/css")
 
 
+@app.get("/rail-theme.css", include_in_schema=False)
+def railway_theme_stylesheet() -> FileResponse:
+    """提供全站铁路展馆主题样式。"""
+
+    return FileResponse(PUBLIC_DIR / "rail-theme.css", media_type="text/css")
+
+
+@app.get("/rail-hero.svg", include_in_schema=False)
+def railway_hero_illustration() -> FileResponse:
+    """提供首页科普列车插画。"""
+
+    return FileResponse(PUBLIC_DIR / "rail-hero.svg", media_type="image/svg+xml")
+
+
 @app.get("/app.js", include_in_schema=False)
 def application_script() -> FileResponse:
     """提供页面交互脚本。"""
