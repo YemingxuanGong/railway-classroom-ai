@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
-from app.platform.models import ContentVersion, Exhibit, Membership, Organization, utcnow
+from app.platform.models import AuditLog, ContentVersion, Exhibit, Membership, Organization, utcnow
 from app.platform.task_models import (
     TaskOpenCounter,
     TaskSheet,
@@ -131,6 +131,7 @@ def _add_version(
         title=payload.title,
         instructions=payload.instructions,
         age_range=payload.age_range,
+        expires_at=payload.expires_at,
         created_by=actor_id,
     )
     db.add(version)
@@ -139,8 +140,11 @@ def _add_version(
         item = _snapshot_item(db, sheet.organization_id, item_payload, sort_order)
         item.task_version_id = version.id
         db.add(item)
-    sheet.expires_at = payload.expires_at
     return version
+
+
+def _audit(db: Session, organization_id: str, actor_id: str, entity_type: str, entity_id: str, action: str, metadata: dict | None = None) -> None:
+    db.add(AuditLog(organization_id=organization_id, actor_id=actor_id, entity_type=entity_type, entity_id=entity_id, action=action, metadata_json=metadata or {}))
 
 
 def create_task_sheet(
@@ -150,7 +154,8 @@ def create_task_sheet(
     sheet = TaskSheet(organization_id=organization_id, created_by=actor_id, state="draft")
     db.add(sheet)
     db.flush()
-    _add_version(db, sheet, actor_id, payload)
+    version = _add_version(db, sheet, actor_id, payload)
+    _audit(db, organization_id, actor_id, "task_sheet", sheet.id, "task_sheet.create", {"task_version_id": version.id})
     db.commit()
     db.refresh(sheet)
     return sheet
@@ -166,6 +171,7 @@ def revise_task_sheet(
     _assert_task_role(db, organization_id, actor_id)
     sheet = _sheet_for_org(db, organization_id, sheet_id)
     version = _add_version(db, sheet, actor_id, payload)
+    _audit(db, organization_id, actor_id, "task_sheet_version", version.id, "task_version.revise", {"task_sheet_id": sheet.id})
     db.commit()
     db.refresh(version)
     return version
@@ -180,8 +186,6 @@ def publish_task_sheet(
 ) -> TaskSheetVersion:
     _assert_task_role(db, organization_id, actor_id)
     sheet = _sheet_for_org(db, organization_id, sheet_id)
-    if sheet.expires_at is not None and _aware(sheet.expires_at) <= utcnow():
-        raise TaskValidationError("已过期任务单不能发布")
     query = db.query(TaskSheetVersion).filter_by(
         organization_id=organization_id, task_sheet_id=sheet.id
     )
@@ -194,6 +198,8 @@ def publish_task_sheet(
     )
     if version is None or version.state != "draft":
         raise TaskStateError("只能发布草稿任务版本")
+    if version.expires_at is not None and _aware(version.expires_at) <= utcnow():
+        raise TaskValidationError("已过期任务单不能发布")
     if not db.query(TaskSheetItem).filter_by(task_version_id=version.id).count():
         raise TaskValidationError("任务单至少需要一道题")
     if sheet.active_version_id:
@@ -202,8 +208,10 @@ def publish_task_sheet(
             previous.state = "superseded"
     version.state = "published"
     version.published_at = utcnow()
+    sheet.expires_at = version.expires_at
     sheet.active_version_id = version.id
     sheet.state = "active"
+    _audit(db, organization_id, actor_id, "task_sheet_version", version.id, "task_version.publish", {"task_sheet_id": sheet.id})
     db.commit()
     db.refresh(version)
     return version
@@ -219,6 +227,7 @@ def withdraw_task_sheet(
     version = db.get(TaskSheetVersion, sheet.active_version_id)
     if version is not None:
         version.state = "withdrawn"
+        _audit(db, organization_id, actor_id, "task_sheet_version", version.id, "task_version.withdraw", {"task_sheet_id": sheet.id})
     sheet.active_version_id = None
     sheet.state = "withdrawn"
     db.commit()
@@ -236,7 +245,7 @@ def get_public_task(
     if (
         sheet is None
         or sheet.active_version_id is None
-        or (sheet.expires_at is not None and _aware(sheet.expires_at) <= current)
+        or (sheet.active_version_id is None)
     ):
         raise TaskNotFound("任务单不存在、已撤回或已过期")
     version = db.query(TaskSheetVersion).filter_by(
@@ -247,6 +256,8 @@ def get_public_task(
     ).one_or_none()
     organization = db.get(Organization, sheet.organization_id)
     if version is None or organization is None:
+        raise TaskNotFound("任务单不存在、已撤回或已过期")
+    if version.expires_at is not None and _aware(version.expires_at) <= current:
         raise TaskNotFound("任务单不存在、已撤回或已过期")
     items = tuple(
         db.query(TaskSheetItem)

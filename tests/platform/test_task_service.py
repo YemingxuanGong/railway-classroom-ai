@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.platform.models import Membership, MembershipRole, User
+from app.platform.models import AuditLog, Membership, MembershipRole, User
 from app.platform.task_models import TaskOpenCounter
 from app.platform.task_schemas import TaskItemInput, TaskSheetInput
 from app.platform.task_service import (
@@ -104,3 +104,44 @@ def test_expired_task_is_not_public(db_session):
     publish_task_sheet(db_session, fixture.org.id, fixture.owner.id, sheet.id)
     with pytest.raises(TaskNotFound):
         get_public_task(db_session, sheet.activity_code, now=datetime.now(timezone.utc) + timedelta(days=8))
+
+
+def test_unpublished_revision_does_not_change_active_task_expiry(db_session):
+    fixture = published_fixture(db_session, slug="task-expiry-isolation")
+    sheet = create_task_sheet(db_session, fixture.org.id, fixture.owner.id, task_payload(fixture))
+    published = publish_task_sheet(db_session, fixture.org.id, fixture.owner.id, sheet.id)
+
+    expired_revision = task_payload(fixture, "已过期修订")
+    expired_revision.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    revised = revise_task_sheet(
+        db_session, fixture.org.id, fixture.owner.id, sheet.id, expired_revision
+    )
+
+    view = get_public_task(db_session, sheet.activity_code)
+    assert view.version.id == published.id
+    assert view.version.expires_at == published.expires_at
+    with pytest.raises(TaskValidationError):
+        publish_task_sheet(db_session, fixture.org.id, fixture.owner.id, sheet.id, revised.id)
+
+
+def test_task_lifecycle_writes_actor_and_action_audit_logs(db_session):
+    fixture = published_fixture(db_session, slug="task-audit")
+    sheet = create_task_sheet(db_session, fixture.org.id, fixture.owner.id, task_payload(fixture))
+    first = publish_task_sheet(db_session, fixture.org.id, fixture.owner.id, sheet.id)
+    revised = revise_task_sheet(
+        db_session, fixture.org.id, fixture.owner.id, sheet.id, task_payload(fixture, "新版本")
+    )
+    publish_task_sheet(db_session, fixture.org.id, fixture.owner.id, sheet.id, revised.id)
+    withdraw_task_sheet(db_session, fixture.org.id, fixture.owner.id, sheet.id)
+
+    logs = db_session.query(AuditLog).filter(
+        AuditLog.organization_id == fixture.org.id,
+        AuditLog.action.like("task_%"),
+    ).all()
+    actions = [log.action for log in logs]
+    assert "task_sheet.create" in actions
+    assert "task_version.revise" in actions
+    assert "task_version.publish" in actions
+    assert "task_version.withdraw" in actions
+    assert all(log.actor_id == fixture.owner.id for log in logs)
+    assert any(log.entity_id == first.id for log in logs)

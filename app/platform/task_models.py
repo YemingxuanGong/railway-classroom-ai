@@ -73,6 +73,7 @@ class TaskSheetVersion(Base):
     title: Mapped[str] = mapped_column(String(160))
     instructions: Mapped[str] = mapped_column(Text, default="")
     age_range: Mapped[str] = mapped_column(String(80), default="全年龄")
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
