@@ -171,3 +171,41 @@ legend {
     grid-template-columns: 1fr;
   }
 }
+.task-workspace[hidden] {
+  display: none;
+}
+
+#workspace[data-role="teacher"] #content-governance-workspace {
+  display: none;
+}
+
+.task-exhibit-option {
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid #d6cec2;
+  border-radius: 8px;
+  background: #fffdf8;
+}
+
+.task-exhibit-option fieldset {
+  margin-top: 8px;
+}
+
+.task-actions {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.task-actions a,
+.task-actions button {
+  padding: 5px 9px;
+  border: 1px solid #b9aaa0;
+  border-radius: 6px;
+  color: #173c49;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: none;
+}

@@ -105,3 +105,45 @@ def test_editor_cannot_create_task_sheet(api_client, db_session):
         json=task_body(fixture),
     )
     assert response.status_code == 403
+
+
+def test_task_workspace_lists_only_published_exhibits_with_questions(api_client, db_session):
+    fixture = seed_org_roles(
+        db_session,
+        slug="task-published-options",
+        password_hash=hash_password("safe-password"),
+    )
+    publish_valid_version(db_session, fixture)
+    draft = seed_org_roles(
+        db_session,
+        slug="task-draft-options",
+        password_hash=hash_password("safe-password"),
+    )
+    login(api_client, fixture.owner.email)
+
+    response = api_client.get(
+        f"/api/staff/orgs/{fixture.org.slug}/published-exhibits"
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert [item["id"] for item in payload] == [fixture.exhibit.id]
+    assert payload[0]["content_version_id"] == fixture.exhibit.published_version_id
+    assert payload[0]["suggested_questions"]
+    assert draft.exhibit.id not in response.text
+
+
+def test_editor_cannot_read_task_published_exhibit_options(api_client, db_session):
+    fixture = seed_org_roles(
+        db_session,
+        slug="task-options-role",
+        password_hash=hash_password("safe-password"),
+    )
+    publish_valid_version(db_session, fixture)
+    login(api_client, fixture.editor.email)
+
+    response = api_client.get(
+        f"/api/staff/orgs/{fixture.org.slug}/published-exhibits"
+    )
+
+    assert response.status_code == 403

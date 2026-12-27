@@ -109,3 +109,26 @@ def test_admin_workspace_exposes_published_exhibit_qr_download():
 
     assert "下载二维码 SVG" in script
     assert "qr.svg" in script
+
+
+def test_admin_page_contains_read_only_teacher_task_workspace():
+    client = TestClient(app)
+    page = client.get("/admin").text
+    script = client.get("/admin.js").text
+
+    for element_id in (
+        'id="teacher-task-workspace"',
+        'id="task-sheet-form"',
+        'id="task-sheet-title"',
+        'id="task-sheet-instructions"',
+        'id="task-age-range"',
+        'id="task-expires-at"',
+        'id="task-exhibit-options"',
+        'id="task-sheet-list"',
+    ):
+        assert element_id in page
+    assert "/published-exhibits" in script
+    assert "/task-sheets" in script
+    assert "下载任务二维码" in script
+    assert "不收集学生答案" in page
+    assert 'name="student_answer"' not in page

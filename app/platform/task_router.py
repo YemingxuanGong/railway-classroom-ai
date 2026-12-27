@@ -13,9 +13,11 @@ from sqlalchemy.orm import Session
 from app.platform.db import get_session
 from app.platform.dependencies import require_roles
 from app.platform.qr_codes import build_qr_svg
+from app.platform.models import ContentVersion, Exhibit
 from app.platform.task_models import TaskSheet, TaskSheetItem, TaskSheetVersion
 from app.platform.task_schemas import (
     PublicTaskOut,
+    PublishedTaskExhibitOut,
     StaffTaskSheetOut,
     TaskItemOut,
     TaskSheetInput,
@@ -45,6 +47,16 @@ PUBLIC_DIR = Path(__file__).resolve().parents[2] / "public"
 
 class TaskPublishInput(BaseModel):
     version_id: str | None = None
+
+
+def _published_questions(body_json: dict) -> list[str]:
+    questions: list[str] = []
+    for mode in ("teacher", "student", "public", "advanced"):
+        for question in ((body_json or {}).get(mode) or {}).get("suggested_questions", []):
+            normalized = str(question).strip()
+            if normalized and normalized not in questions:
+                questions.append(normalized)
+    return questions[:10]
 
 
 @public_router.get("/task/{activity_code}", include_in_schema=False)
@@ -128,6 +140,42 @@ def create_sheet(
     except Exception as exc:
         _raise_http(exc)
     return _sheet_out(db, sheet)
+
+
+@staff_router.get("/published-exhibits", response_model=list[PublishedTaskExhibitOut])
+def get_task_published_exhibits(
+    context=Depends(require_roles("teacher", "owner")),
+    db: Session = Depends(get_session),
+):
+    exhibits = (
+        db.query(Exhibit)
+        .filter(
+            Exhibit.organization_id == context.organization.id,
+            Exhibit.published_version_id.is_not(None),
+        )
+        .order_by(Exhibit.title)
+        .all()
+    )
+    result = []
+    for exhibit in exhibits:
+        version = db.query(ContentVersion).filter_by(
+            id=exhibit.published_version_id,
+            organization_id=context.organization.id,
+            exhibit_id=exhibit.id,
+            state="published",
+        ).one_or_none()
+        if version is None:
+            continue
+        result.append(
+            PublishedTaskExhibitOut(
+                id=exhibit.id,
+                slug=exhibit.slug,
+                title=exhibit.title,
+                content_version_id=version.id,
+                suggested_questions=_published_questions(version.body_json),
+            )
+        )
+    return result
 
 
 @staff_router.get("/task-sheets", response_model=list[StaffTaskSheetOut])

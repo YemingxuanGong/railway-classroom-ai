@@ -30,6 +30,26 @@
           <button id="logout-button" type="button">退出</button>
         </div>
 
+        <section id="teacher-task-workspace" class="task-workspace" hidden>
+          <h2>研学任务单</h2>
+          <p class="hint">
+            教师和机构负责人可以组合已发布展项。任务单只提供文字浏览，
+            不收集学生答案、个人身份或成绩。
+          </p>
+          <form id="task-sheet-form" class="subpanel">
+            <label>任务单标题 <input id="task-sheet-title" required maxlength="160" /></label>
+            <label>任务说明 <textarea id="task-sheet-instructions" maxlength="2000"></textarea></label>
+            <label>适用年龄 <input id="task-age-range" required maxlength="80" value="全年龄" /></label>
+            <label>有效期截止（选填） <input id="task-expires-at" type="datetime-local" /></label>
+            <fieldset id="task-exhibit-options">
+              <legend>选择已发布展项与问题</legend>
+            </fieldset>
+            <button type="submit">创建研学任务单</button>
+          </form>
+          <div id="task-sheet-list" class="list"></div>
+        </section>
+
+        <div id="content-governance-workspace">
         <h2>展馆与展区</h2>
         <div class="catalog-grid">
           <form id="exhibition-create-form" class="subpanel editor-only">
@@ -137,6 +157,7 @@
         </form>
 
         <div id="content-versions" class="list"></div>
+        </div>
       </section>
 
       <p id="status-line" role="status"></p>

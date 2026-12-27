@@ -61,6 +61,14 @@ class StaffTaskSheetOut(BaseModel):
     versions: list[TaskSheetVersionOut]
 
 
+class PublishedTaskExhibitOut(BaseModel):
+    id: str
+    slug: str
+    title: str
+    content_version_id: str
+    suggested_questions: list[str]
+
+
 class PublicTaskOut(BaseModel):
     activity_code: str
     organization_name: str
