@@ -1,0 +1,199 @@
+"""教师任务单管理和公开只读任务接口。"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.platform.db import get_session
+from app.platform.dependencies import require_roles
+from app.platform.task_models import TaskSheetItem, TaskSheetVersion
+from app.platform.task_schemas import (
+    PublicTaskOut,
+    StaffTaskSheetOut,
+    TaskItemOut,
+    TaskSheetInput,
+    TaskSheetVersionOut,
+    TaskSourceOut,
+)
+from app.platform.task_service import (
+    TaskNotFound,
+    TaskPermissionDenied,
+    TaskStateError,
+    TaskValidationError,
+    create_task_sheet,
+    get_public_task,
+    increment_task_open,
+    list_task_sheets,
+    publish_task_sheet,
+    revise_task_sheet,
+    task_sheet_versions,
+    withdraw_task_sheet,
+)
+
+
+staff_router = APIRouter(prefix="/api/staff/orgs/{slug}", tags=["staff-tasks"])
+public_router = APIRouter(tags=["public-tasks"])
+
+
+class TaskPublishInput(BaseModel):
+    version_id: str | None = None
+
+
+def _item_out(item: TaskSheetItem) -> TaskItemOut:
+    return TaskItemOut(
+        exhibit_id=item.exhibit_id,
+        content_version_id=item.content_version_id,
+        title=item.title_snapshot,
+        task_text=item.task_text,
+        suggested_questions=list(item.suggested_questions_json or []),
+        sources=[TaskSourceOut(**source) for source in item.source_snapshot_json or []],
+    )
+
+
+def _version_out(db: Session, version: TaskSheetVersion) -> TaskSheetVersionOut:
+    items = (
+        db.query(TaskSheetItem)
+        .filter_by(task_version_id=version.id, organization_id=version.organization_id)
+        .order_by(TaskSheetItem.sort_order)
+        .all()
+    )
+    return TaskSheetVersionOut(
+        id=version.id,
+        version_number=version.version_number,
+        state=version.state,
+        title=version.title,
+        instructions=version.instructions,
+        age_range=version.age_range,
+        published_at=version.published_at.isoformat() if version.published_at else None,
+        items=[_item_out(item) for item in items],
+    )
+
+
+def _sheet_out(db: Session, sheet) -> StaffTaskSheetOut:
+    versions = (
+        db.query(TaskSheetVersion)
+        .filter_by(organization_id=sheet.organization_id, task_sheet_id=sheet.id)
+        .order_by(TaskSheetVersion.version_number)
+        .all()
+    )
+    return StaffTaskSheetOut(
+        id=sheet.id,
+        activity_code=sheet.activity_code,
+        state=sheet.state,
+        active_version_id=sheet.active_version_id,
+        expires_at=sheet.expires_at.isoformat() if sheet.expires_at else None,
+        versions=[_version_out(db, version) for version in versions],
+    )
+
+
+def _raise_http(exc: Exception) -> None:
+    if isinstance(exc, (TaskNotFound, TaskPermissionDenied)):
+        raise HTTPException(status_code=404, detail="任务单或展项不存在")
+    if isinstance(exc, (TaskValidationError, TaskStateError)):
+        raise HTTPException(status_code=409, detail=str(exc))
+    raise exc
+
+
+@staff_router.post("/task-sheets", response_model=StaffTaskSheetOut)
+def create_sheet(
+    payload: TaskSheetInput,
+    context=Depends(require_roles("teacher", "owner")),
+    db: Session = Depends(get_session),
+):
+    try:
+        sheet = create_task_sheet(db, context.organization.id, context.user.id, payload)
+    except Exception as exc:
+        _raise_http(exc)
+    return _sheet_out(db, sheet)
+
+
+@staff_router.get("/task-sheets", response_model=list[StaffTaskSheetOut])
+def get_sheets(
+    context=Depends(require_roles("teacher", "owner")),
+    db: Session = Depends(get_session),
+):
+    try:
+        sheets = list_task_sheets(db, context.organization.id, context.user.id)
+    except Exception as exc:
+        _raise_http(exc)
+    return [_sheet_out(db, sheet) for sheet in sheets]
+
+
+@staff_router.get("/task-sheets/{sheet_id}", response_model=StaffTaskSheetOut)
+def get_sheet(
+    sheet_id: str,
+    context=Depends(require_roles("teacher", "owner")),
+    db: Session = Depends(get_session),
+):
+    try:
+        sheets = list_task_sheets(db, context.organization.id, context.user.id)
+        sheet = next((item for item in sheets if item.id == sheet_id), None)
+        if sheet is None:
+            raise TaskNotFound("任务单不存在")
+    except Exception as exc:
+        _raise_http(exc)
+    return _sheet_out(db, sheet)
+
+
+@staff_router.post("/task-sheets/{sheet_id}/revisions", response_model=TaskSheetVersionOut)
+def revise_sheet(
+    sheet_id: str,
+    payload: TaskSheetInput,
+    context=Depends(require_roles("teacher", "owner")),
+    db: Session = Depends(get_session),
+):
+    try:
+        version = revise_task_sheet(db, context.organization.id, context.user.id, sheet_id, payload)
+    except Exception as exc:
+        _raise_http(exc)
+    return _version_out(db, version)
+
+
+@staff_router.post("/task-sheets/{sheet_id}/publish", response_model=TaskSheetVersionOut)
+def publish_sheet(
+    sheet_id: str,
+    payload: TaskPublishInput,
+    context=Depends(require_roles("teacher", "owner")),
+    db: Session = Depends(get_session),
+):
+    try:
+        version = publish_task_sheet(
+            db, context.organization.id, context.user.id, sheet_id, payload.version_id
+        )
+    except Exception as exc:
+        _raise_http(exc)
+    return _version_out(db, version)
+
+
+@staff_router.post("/task-sheets/{sheet_id}/withdraw", response_model=StaffTaskSheetOut)
+def withdraw_sheet(
+    sheet_id: str,
+    context=Depends(require_roles("teacher", "owner")),
+    db: Session = Depends(get_session),
+):
+    try:
+        sheet = withdraw_task_sheet(db, context.organization.id, context.user.id, sheet_id)
+    except Exception as exc:
+        _raise_http(exc)
+    return _sheet_out(db, sheet)
+
+
+@public_router.get("/api/public/tasks/{activity_code}", response_model=PublicTaskOut)
+def public_task(activity_code: str, db: Session = Depends(get_session)):
+    try:
+        view = get_public_task(db, activity_code)
+    except TaskNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    increment_task_open(db, view)
+    return PublicTaskOut(
+        activity_code=view.sheet.activity_code,
+        organization_name=view.organization.name,
+        title=view.version.title,
+        instructions=view.version.instructions,
+        age_range=view.version.age_range,
+        expires_at=view.sheet.expires_at.isoformat() if view.sheet.expires_at else None,
+        version_number=view.version.version_number,
+        items=[_item_out(item) for item in view.items],
+    )

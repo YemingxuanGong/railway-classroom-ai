@@ -145,6 +145,13 @@ def _block_published_task_version_update(mapper, connection, target: TaskSheetVe
     state_history = inspect(target).attrs.state.history
     old_state = state_history.deleted[0] if state_history.deleted else target.state
     if old_state == "published":
+        changed = {
+            attribute.key
+            for attribute in inspect(target).attrs
+            if attribute.history.has_changes()
+        }
+        if changed == {"state"} and target.state in {"superseded", "withdrawn"}:
+            return
         raise TaskSheetImmutableError("已发布任务版本不可修改")
     if target.state == "published":
         allowed = {"state", "published_at"}

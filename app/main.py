@@ -30,6 +30,8 @@ from app.platform.admin_router import router as staff_auth_router
 from app.platform.bootstrap import bootstrap_from_environment, run_migrations
 from app.platform.db import SessionLocal
 from app.platform.public_router import router as public_router
+from app.platform.task_router import public_router as public_task_router
+from app.platform.task_router import staff_router as staff_task_router
 from app.platform.retention import (
     periodic_retention_loop,
     run_retention_once,
@@ -117,6 +119,8 @@ app = FastAPI(
 
 app.include_router(staff_auth_router)
 app.include_router(admin_catalog_router)
+app.include_router(staff_task_router)
+app.include_router(public_task_router)
 app.include_router(public_router)
 
 
