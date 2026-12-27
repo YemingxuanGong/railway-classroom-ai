@@ -125,7 +125,7 @@ TRUST_PROXY_HOPS=1
 PLATFORM_MONTHLY_BUDGET_CENTS=250000
 ```
 
-Render Blueprint 会生成 `ANONYMOUS_IDENTITY_SECRET` 并设置后三项。已有服务需要手动同步 Blueprint 或在 Render Environment 中补充。没有 `ANONYMOUS_IDENTITY_SECRET` 时公开接口返回 503，已发布内容和访问保护不会被绕过。
+Render Blueprint 会生成 `ANONYMOUS_IDENTITY_SECRET` 并设置后三项。已有服务需要手动同步 Blueprint 或在 Render Environment 中补充。没有 `ANONYMOUS_IDENTITY_SECRET` 时公开接口返回 503，已发布内容和访问保护不会被绕过。公开展项读取与公开任务读取每分钟各 30 次，反馈每分钟 10 次，匿名 AI 每分钟 5 次且每日 5 次；被拒绝的公开任务请求不会增加任务页面访问次数。
 
 回答记录保留 24 小时，反馈及其问题和回答快照保留 90 天，聚合用量计数长期保留。到期清理可调用 `app.platform.retention.purge_expired_public_data`；正式运营时应由计划任务按日执行并记录处理数量。
 

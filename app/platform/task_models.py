@@ -145,7 +145,7 @@ class TaskOpenCounter(Base):
 def _block_published_task_version_update(mapper, connection, target: TaskSheetVersion) -> None:
     state_history = inspect(target).attrs.state.history
     old_state = state_history.deleted[0] if state_history.deleted else target.state
-    if old_state == "published":
+    if old_state in {"published", "superseded", "withdrawn"}:
         changed = {
             attribute.key
             for attribute in inspect(target).attrs

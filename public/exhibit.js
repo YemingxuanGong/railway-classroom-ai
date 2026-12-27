@@ -240,10 +240,39 @@ async function askQuestion() {
   }
 }
 
+function handleLoadFailure({ error = null, responseStatus = null } = {}) {
+  const networkFailure = OfflineCache.isNetworkFailure({
+    online: navigator.onLine,
+    error,
+    responseStatus,
+  });
+  const decision = ExhibitCache.classifyLoadFailure({
+    responseStatus,
+    online: navigator.onLine,
+    networkFailure,
+    storage: localStorage,
+    cacheKey,
+  });
+  if (decision.kind === "cached") {
+    renderExhibit(decision.data, { offline: true });
+    setOfflineMode(true);
+    return;
+  }
+  showLoadError(
+    networkFailure
+      ? "当前离线，该展项尚未缓存。恢复网络后可重新加载。"
+      : error instanceof Error ? error.message : "展项加载失败。",
+  );
+}
+
 async function loadExhibit() {
   elements.loadError.hidden = true;
   try {
     const response = await fetch(`/api/public/exhibits/${encodeURIComponent(orgSlug)}/${encodeURIComponent(exhibitSlug)}`);
+    if (response.status === 0) {
+      handleLoadFailure({ responseStatus: response.status });
+      return;
+    }
     if (response.status === 404) {
       ExhibitCache.classifyLoadFailure({
         responseStatus: 404,
@@ -261,24 +290,7 @@ async function loadExhibit() {
     const cachedResponse = response.headers.get("X-Railway-Cache") === "offline";
     renderExhibit(data, { offline: cachedResponse });
   } catch (error) {
-    const networkFailure = !navigator.onLine || error instanceof TypeError;
-    const decision = ExhibitCache.classifyLoadFailure({
-      responseStatus: null,
-      online: navigator.onLine,
-      networkFailure,
-      storage: localStorage,
-      cacheKey,
-    });
-    if (decision.kind === "cached") {
-      renderExhibit(decision.data, { offline: true });
-      setOfflineMode(true);
-    } else {
-      showLoadError(
-        networkFailure
-          ? "当前离线，该展项尚未缓存。恢复网络后可重新加载。"
-          : error instanceof Error ? error.message : "展项加载失败。",
-      );
-    }
+    handleLoadFailure({ error });
   }
 }
 

@@ -42,6 +42,10 @@
     return null;
   }
 
+  function isNetworkFailure({ online = true, error = null, responseStatus = null } = {}) {
+    return !online || error instanceof TypeError || responseStatus === 0;
+  }
+
   function classifyDataFetch({
     responseStatus = null,
     responseOk = false,
@@ -49,7 +53,7 @@
     cacheHit = false,
     isJson = true,
   }) {
-    if (networkFailure) {
+    if (networkFailure || responseStatus === 0) {
       return cacheHit ? { action: "use-cache" } : { action: "network-error" };
     }
     if (responseStatus === 404) return { action: "delete-cache" };
@@ -120,6 +124,7 @@
     isCacheablePublicData,
     isPrecachedStatic,
     shellForPath,
+    isNetworkFailure,
     classifyDataFetch,
     readStoredJson,
     writeStoredJson,

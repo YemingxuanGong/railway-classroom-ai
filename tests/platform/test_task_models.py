@@ -167,6 +167,28 @@ def test_published_task_version_and_items_are_immutable(db_session):
         db_session.commit()
 
 
+@pytest.mark.parametrize("protected_state", ["superseded", "withdrawn"])
+def test_superseded_and_withdrawn_task_versions_remain_immutable(
+    db_session, protected_state
+):
+    fixture = seed_org_roles(db_session, slug=f"task-immutable-{protected_state}")
+    sheet, version, _item, _published = _build_task(db_session, fixture)
+    version.state = "published"
+    version.published_at = datetime.now(timezone.utc)
+    sheet.active_version_id = version.id
+    sheet.state = "active"
+    db_session.commit()
+
+    version.state = protected_state
+    sheet.active_version_id = None
+    db_session.commit()
+
+    version.title = "被篡改的历史版本"
+    with pytest.raises(TaskSheetImmutableError, match="不可修改"):
+        db_session.commit()
+    db_session.rollback()
+
+
 def test_cannot_add_item_after_task_version_is_published(db_session):
     fixture = seed_org_roles(db_session, slug="task-no-late-items")
     sheet, version, _item, published = _build_task(db_session, fixture)

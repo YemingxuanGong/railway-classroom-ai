@@ -9,12 +9,17 @@ from pydantic import BaseModel, Field, StringConstraints
 
 
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+SelectedQuestion = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
 
 
 class TaskItemInput(BaseModel):
     exhibit_id: Annotated[str, StringConstraints(min_length=1, max_length=36)]
     task_text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=500)]
-    selected_questions: Annotated[list[str], Field(default_factory=list, max_length=10)] = Field(default_factory=list)
+    selected_questions: Annotated[list[SelectedQuestion], Field(max_length=10)] = Field(
+        default_factory=list
+    )
 
 
 class TaskSheetInput(BaseModel):

@@ -30,6 +30,7 @@ AI_CALL_BUDGET_CENTS = 10
 MAX_AI_PER_DAY = 5
 MAX_AI_PER_MINUTE = 5
 MAX_RETRIEVAL_PER_MINUTE = 30
+MAX_TASK_READ_PER_MINUTE = 30
 MAX_FEEDBACK_PER_MINUTE = 10
 ALLOWED_LICENSE_STATUSES = frozenset({"active", "pilot"})
 RESERVATION_TTL_SECONDS = 120
@@ -250,6 +251,12 @@ def check_public_rate(
             if _increment_anonymous(
                 db, _throttle_key(identity, action, "minute", minute_start), minute_start
             ) > MAX_FEEDBACK_PER_MINUTE:
+                raise QuotaExceeded
+        elif action == "task_read":
+            minute_start = current.replace(second=0, microsecond=0)
+            if _increment_anonymous(
+                db, _throttle_key(identity, action, "minute", minute_start), minute_start
+            ) > MAX_TASK_READ_PER_MINUTE:
                 raise QuotaExceeded
         else:
             raise ValueError(f"未知公开操作类型：{action}")

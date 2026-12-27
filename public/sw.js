@@ -53,14 +53,14 @@ if (typeof importScripts === "function") {
       let response;
       try {
         response = await fetchImpl(request);
-      } catch {
+      } catch (error) {
         const cached = await cache.match(request);
         const decision = OfflineCache.classifyDataFetch({
           networkFailure: true,
           cacheHit: Boolean(cached),
         });
         if (decision.action === "use-cache") return markCachedResponse(cached);
-        return root.Response.error();
+        throw error;
       }
 
       const decision = OfflineCache.classifyDataFetch({
@@ -72,6 +72,10 @@ if (typeof importScripts === "function") {
         await cache.delete(request);
       } else if (decision.action === "cache-and-return") {
         await cache.put(request, response.clone());
+      } else if (decision.action === "network-error") {
+        const cached = await cache.match(request);
+        if (cached) return markCachedResponse(cached);
+        throw new TypeError("网络请求失败");
       }
       return response;
     }

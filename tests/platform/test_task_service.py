@@ -41,7 +41,7 @@ def task_payload(fixture, title="电力机车观察任务"):
             TaskItemInput(
                 exhibit_id=fixture.exhibit.id,
                 task_text="电力机车通过什么装置引入电能？",
-                selected_questions=["电力机车的受电弓有什么作用？"],
+                selected_questions=["这是什么？"],
             )
         ],
     )
@@ -69,7 +69,16 @@ def test_teacher_creates_publishes_and_public_reads_fixed_snapshot(db_session):
     assert published.state == "published"
     assert view.version.id == published.id
     assert view.items[0].content_version_id == fixture.exhibit.published_version_id
-    assert view.items[0].suggested_questions_json == ["电力机车的受电弓有什么作用？"]
+    assert view.items[0].suggested_questions_json == ["这是什么？"]
+
+
+def test_task_rejects_selected_question_not_in_published_version(db_session):
+    fixture = published_fixture(db_session, slug="task-question-source")
+    payload = task_payload(fixture)
+    payload.items[0].selected_questions = ["未在当前发布版本中出现的问题"]
+
+    with pytest.raises(TaskValidationError, match="已发布版本"):
+        create_task_sheet(db_session, fixture.org.id, fixture.owner.id, payload)
 
 
 def test_task_open_counter_is_anonymous_and_atomic(db_session):

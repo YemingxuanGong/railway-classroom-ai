@@ -24,7 +24,7 @@
       storage.removeItem(cacheKey);
       return { kind: "unpublished", data: null };
     }
-    if (networkFailure) {
+    if (networkFailure || responseStatus === 0) {
       const cached = readCachedExhibit(storage, cacheKey);
       if (cached) return { kind: "cached", data: cached };
     }

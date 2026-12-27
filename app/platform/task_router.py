@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -12,8 +13,9 @@ from sqlalchemy.orm import Session
 
 from app.platform.db import get_session
 from app.platform.dependencies import require_roles
-from app.platform.qr_codes import build_qr_svg
 from app.platform.models import ContentVersion, Exhibit
+from app.platform.public_guards import check_public_request_rate, record_public_stat
+from app.platform.qr_codes import build_qr_svg
 from app.platform.task_models import TaskSheet, TaskSheetItem, TaskSheetVersion
 from app.platform.task_schemas import (
     PublicTaskOut,
@@ -47,6 +49,15 @@ PUBLIC_DIR = Path(__file__).resolve().parents[2] / "public"
 
 class TaskPublishInput(BaseModel):
     version_id: str | None = None
+
+
+def _utc_iso(value: datetime | None) -> str | None:
+    """SQLite 会丢弃时区信息；接口边界统一输出带 UTC 标记的 ISO 时间。"""
+
+    if value is None:
+        return None
+    aware = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+    return aware.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def _published_questions(body_json: dict) -> list[str]:
@@ -111,8 +122,8 @@ def _version_out(db: Session, version: TaskSheetVersion) -> TaskSheetVersionOut:
         title=version.title,
         instructions=version.instructions,
         age_range=version.age_range,
-        expires_at=version.expires_at.isoformat() if version.expires_at else None,
-        published_at=version.published_at.isoformat() if version.published_at else None,
+        expires_at=_utc_iso(version.expires_at),
+        published_at=_utc_iso(version.published_at),
         items=[_item_out(item) for item in items],
     )
 
@@ -129,7 +140,7 @@ def _sheet_out(db: Session, sheet) -> StaffTaskSheetOut:
         activity_code=sheet.activity_code,
         state=sheet.state,
         active_version_id=sheet.active_version_id,
-        expires_at=sheet.expires_at.isoformat() if sheet.expires_at else None,
+        expires_at=_utc_iso(sheet.expires_at),
         versions=[_version_out(db, version) for version in versions],
     )
 
@@ -291,19 +302,24 @@ def task_sheet_qr_code(
 
 
 @public_router.get("/api/public/tasks/{activity_code}", response_model=PublicTaskOut)
-def public_task(activity_code: str, db: Session = Depends(get_session)):
+def public_task(
+    activity_code: str,
+    request: Request,
+    db: Session = Depends(get_session),
+):
+    check_public_request_rate(request, db, "task_read")
     try:
         view = get_public_task(db, activity_code)
     except TaskNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    increment_task_open(db, view)
+    record_public_stat(db, lambda: increment_task_open(db, view))
     return PublicTaskOut(
         activity_code=view.sheet.activity_code,
         organization_name=view.organization.name,
         title=view.version.title,
         instructions=view.version.instructions,
         age_range=view.version.age_range,
-        expires_at=view.sheet.expires_at.isoformat() if view.sheet.expires_at else None,
+        expires_at=_utc_iso(view.sheet.expires_at),
         version_number=view.version.version_number,
         items=[_item_out(item) for item in view.items],
     )

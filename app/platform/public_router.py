@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from functools import lru_cache
 from pathlib import Path
 
@@ -15,6 +14,7 @@ from app.llm import ChatModel, create_model
 from app.platform.db import get_session
 from app.platform.feedback_service import FeedbackTargetNotFound, create_feedback
 from app.platform.models import SourceRecord
+from app.platform.public_guards import check_public_request_rate, record_public_stat
 from app.platform.public_qa import VisitorQuestion, answer_public_question
 from app.platform.public_schemas import (
     PublicAskRequest,
@@ -33,20 +33,13 @@ from app.platform.public_service import (
     PublishedExhibitNotFound,
     get_published_exhibit,
 )
-from app.platform.quota import (
-    IdentitySecretMissing,
-    PublicIdentity,
-    QuotaExceeded,
-    check_public_rate,
-    reserve_ai_call,
-)
+from app.platform.quota import reserve_ai_call
 from app.platform.stats_service import increment_exhibit_visit, increment_mode_usage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 PUBLIC_DIR = PROJECT_ROOT / "public"
 router = APIRouter()
-logger = logging.getLogger(__name__)
 
 
 class DatabaseQuotaGate:
@@ -77,33 +70,6 @@ def _public_sources(records) -> list[PublicSource]:
         )
         for source in records
     ]
-
-
-def _check_rate(request: Request, db: Session, action: str) -> None:
-    try:
-        identity = PublicIdentity.from_request(request)
-        check_public_rate(db, identity, action)
-    except IdentitySecretMissing as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="公开访问保护尚未配置，请稍后重试。",
-        ) from exc
-    except QuotaExceeded as exc:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="请求过于频繁，请稍后再试。",
-        ) from exc
-
-
-def _record_public_stat(db: Session, callback) -> None:
-    """匿名计数失败时回滚统计事务，不阻断公开讲解与原文阅读。"""
-
-    try:
-        callback()
-        db.commit()
-    except Exception as exc:
-        db.rollback()
-        logger.warning("匿名统计写入失败，已跳过本次计数：%s", type(exc).__name__)
 
 
 def _sources_by_ids(db: Session, organization_id: str, source_ids) -> list[PublicSource]:
@@ -189,13 +155,13 @@ def read_public_exhibit(
     request: Request,
     db: Session = Depends(get_session),
 ) -> PublicExhibitResponse:
-    _check_rate(request, db, "retrieval")
+    check_public_request_rate(request, db, "retrieval")
     try:
         view = get_published_exhibit(db, org_slug, exhibit_slug)
     except PublishedExhibitNotFound as exc:
         raise HTTPException(status_code=404, detail="公开内容不存在") from exc
 
-    _record_public_stat(
+    record_public_stat(
         db,
         lambda: increment_exhibit_visit(
             db, view.organization.id, view.exhibit.id
@@ -243,8 +209,8 @@ def ask_public_exhibit(
     except PublishedExhibitNotFound as exc:
         raise HTTPException(status_code=404, detail="展项不存在或尚未发布") from exc
 
-    _check_rate(request, db, "retrieval")
-    _record_public_stat(
+    check_public_request_rate(request, db, "retrieval")
+    record_public_stat(
         db,
         lambda: increment_mode_usage(
             db,
@@ -263,7 +229,7 @@ def ask_public_exhibit(
         ),
         model,
         quota,
-        anonymous_ai_gate=lambda: _check_rate(request, db, "ai"),
+        anonymous_ai_gate=lambda: check_public_request_rate(request, db, "ai"),
     )
 
     organization = published_view.organization
@@ -310,7 +276,7 @@ def submit_public_feedback(
     request: Request,
     db: Session = Depends(get_session),
 ) -> PublicFeedbackResponse:
-    _check_rate(request, db, "feedback")
+    check_public_request_rate(request, db, "feedback")
     try:
         create_feedback(
             db,

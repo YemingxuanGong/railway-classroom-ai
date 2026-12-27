@@ -58,3 +58,28 @@ assert.equal(published.active_version_id, revised.versions.at(-1).id);
 """
     result = subprocess.run(["node", "-e", script], cwd=ROOT, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
+
+
+def test_expired_draft_offers_recovery_revision_without_past_expiry():
+    script = r"""
+const assert = require('node:assert/strict');
+const ui = require('./public/task-ui.js');
+const now = new Date('2026-12-26T00:00:00Z');
+const sheet = {
+  state: 'draft', active_version_id: null, expires_at: null,
+  versions: [{
+    id: 'v1', version_number: 1, state: 'draft', title: '过期草稿', instructions: '',
+    age_range: '全年龄', expires_at: '2026-01-01T00:00:00Z',
+    items: [{ exhibit_id: 'ex-1', task_text: '观察机车', suggested_questions: [] }],
+  }],
+};
+assert.equal(ui.mode(sheet, now), 'expired');
+assert.deepEqual(ui.actionsFor(ui.mode(sheet, now)), ['revise']);
+const revision = ui.revisionPayload(sheet, now);
+assert.equal(revision.expires_at, null);
+const revised = ui.reduceTaskAction(sheet, 'revise', revision);
+assert.equal(ui.mode(revised, now), 'draft');
+assert.equal(revised.versions.at(-1).expires_at, null);
+"""
+    result = subprocess.run(["node", "-e", script], cwd=ROOT, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr

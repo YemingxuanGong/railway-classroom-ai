@@ -101,6 +101,15 @@ function renderTask(task, { offline = false } = {}) {
   setOfflineState(offline);
 }
 
+function handleNetworkFailure() {
+  const cached = OfflineCache.readStoredJson(localStorage, cacheKey);
+  if (cached) {
+    renderTask(cached, { offline: true });
+    return;
+  }
+  showError("当前离线，该任务单尚未缓存。恢复网络后可重试。", { retry: true, offline: true });
+}
+
 async function loadTask() {
   retryButton.hidden = true;
   status.className = "";
@@ -112,6 +121,10 @@ async function loadTask() {
     const response = await fetch(`/api/public/tasks/${encodeURIComponent(activityCode)}`, {
       headers: { Accept: "application/json" },
     });
+    if (response.status === 0) {
+      handleNetworkFailure();
+      return;
+    }
     if (response.status === 404) {
       OfflineCache.removeStoredValue(localStorage, cacheKey);
       showError("任务单不存在、已撤回或已过期。", { retry: false });
@@ -126,14 +139,9 @@ async function loadTask() {
     const cachedResponse = response.headers.get("X-Railway-Cache") === "offline";
     renderTask(task, { offline: cachedResponse });
   } catch (error) {
-    const networkFailure = !navigator.onLine || error instanceof TypeError;
+    const networkFailure = OfflineCache.isNetworkFailure({ online: navigator.onLine, error });
     if (networkFailure) {
-      const cached = OfflineCache.readStoredJson(localStorage, cacheKey);
-      if (cached) {
-        renderTask(cached, { offline: true });
-        return;
-      }
-      showError("当前离线，该任务单尚未缓存。恢复网络后可重试。", { retry: true, offline: true });
+      handleNetworkFailure();
       return;
     }
     showError(error instanceof Error ? error.message : "任务单读取失败。");

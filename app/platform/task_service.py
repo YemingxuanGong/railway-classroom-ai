@@ -94,6 +94,14 @@ def _snapshot_item(
     ).one_or_none()
     if version is None:
         raise TaskValidationError("展项当前发布版本不可用")
+    published_questions: list[str] = []
+    for mode in ("teacher", "student", "public", "advanced"):
+        for question in ((version.body_json or {}).get(mode) or {}).get(
+            "suggested_questions", []
+        ):
+            normalized = str(question).strip()
+            if normalized and normalized not in published_questions:
+                published_questions.append(normalized)
     sources = [
         {
             "id": source.id,
@@ -105,6 +113,8 @@ def _snapshot_item(
         if source.organization_id == organization_id and source.review_state == "approved"
     ]
     selected = [value.strip() for value in item.selected_questions if value.strip()][:10]
+    if any(question not in published_questions[:10] for question in selected):
+        raise TaskValidationError("推荐问题必须来自展项当前已发布版本")
     return TaskSheetItem(
         organization_id=organization_id,
         exhibit_id=exhibit.id,
@@ -338,7 +348,6 @@ def increment_task_open(
         set_={"open_count": TaskOpenCounter.open_count + 1},
     )
     db.execute(statement)
-    db.commit()
 
 
 def list_task_sheets(

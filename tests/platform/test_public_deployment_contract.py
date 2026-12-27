@@ -40,5 +40,6 @@ def test_ci_checks_all_public_javascript_assets() -> None:
         "exhibit-cache.js",
         "offline-cache.js",
         "sw.js",
+        "stats-ui.js",
     ):
         assert f"node --check public/{script}" in workflow

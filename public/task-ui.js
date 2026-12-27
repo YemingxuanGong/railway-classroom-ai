@@ -13,14 +13,14 @@
   }
   function mode(sheet, now = new Date()) {
     const latest = latestVersion(sheet);
-    if (latest?.state === "draft") return "draft";
+    if (latest?.state === "draft") return isExpired(latest.expires_at, now) ? "expired" : "draft";
     if (sheet.active_version_id) {
       const active = (sheet.versions || []).find((version) => version.id === sheet.active_version_id);
       const expiresAt = active?.expires_at || sheet.expires_at;
       if (isExpired(expiresAt, now)) return "expired";
       return "active";
     }
-    return latest?.state === "draft" ? "draft" : "withdrawn";
+    return "withdrawn";
   }
   function actionsFor(taskMode) {
     if (taskMode === "active") return ["preview", "copy", "qr", "withdraw"];
