@@ -1,6 +1,6 @@
 # 展馆 AI 讲解助手计划 4：正式内容、隐私与试点硬化 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 在不改动机构隔离、审核和问答边界的前提下，补齐 4 个展区 12 个正式展项、完整隐私说明、备份恢复与预算演练工具、商业试点材料和 V1 验收。
 
@@ -62,25 +62,25 @@
 | 轨道与制造质量 | `track-components`、`welded-rail`、`rail-manufacturing-quality` |
 | 安全与未来 | `platform-electrification-safety`、`signaling-interlocking`、`green-new-power` |
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 测试内容包恰好有 4 个展区、12 个展项，每个展项有 `public`、`student`、`advanced`、`teacher` 四个非空模式，每模式至少 2 个推荐问题，每展项至少 1 个有效来源；来源 URL 必须为 http/https，权利依据不能是“未知”或空。再测试重复 slug、缺失模式和未知来源会抛出 `V1ContentError`。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `pytest tests/platform/test_v1_content.py -v`
 
 Expected: FAIL，提示 `app.platform.v1_content` 或数据文件不存在。
 
-- [ ] **Step 3: 编写来源和 12 个展项内容**
+- [x] **Step 3: 编写来源和 12 个展项内容**
 
 来源覆盖现有 S1—S11，并增加转向架、制动、氢能动力、数字化制造和国家铁路局检验检测规则。每项四种模式只改变语言深度和任务方式，不改变事实。所有展项保持 `contains_ai_draft: true`。
 
-- [ ] **Step 4: 实现数据类和验证器**
+- [x] **Step 4: 实现数据类和验证器**
 
 加载 JSON 时使用 `utf-8`；验证失败统一抛出 `V1ContentError`，错误信息包含展项 slug 和字段名。
 
-- [ ] **Step 5: 运行测试确认通过并提交**
+- [x] **Step 5: 运行测试确认通过并提交**
 
 Run: `pytest tests/platform/test_v1_content.py -v`
 
@@ -102,21 +102,21 @@ git commit -m "feat: 增加计划4正式展项内容包与验证"
 - `V1AcceptanceReport(ready, zone_count, published_exhibits, missing_exhibits, incomplete_modes, missing_sources)`。
 - `inspect_v1_acceptance(db, org_slug, package=load_v1_content()) -> V1AcceptanceReport`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 测试：(1) 首次导入创建 4 个展区、12 个待审核草稿；(2) 重复运行不重复来源、展项或版本；(3) `publish=True` 但没有 `reviewer_email` 或 `confirm_reviewed=True` 时拒绝；(4) 编辑和审核为同一用户时拒绝；(5) 显式确认后 12 个展项均发布且 `inspect_v1_acceptance().ready is True`；(6) 已有已发布 `traction-basics` 时保留原版本并跳过。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `pytest tests/platform/test_v1_seeding.py -v`
 
 Expected: FAIL，导入模块不存在。
 
-- [ ] **Step 3: 实现幂等导入与验收**
+- [x] **Step 3: 实现幂等导入与验收**
 
 按机构区分来源 URL；按展区标题匹配现有展区；按 slug 匹配展项。新展项调用 `create_exhibit_draft`，写入 `body_json` 和 `contains_ai_draft=True`，绑定来源并写 `edit_draft` 审计，再调用 `submit_for_review`。显式发布调用 `approve_and_publish`，审核意见固定为“计划4内容包经人工确认后发布”。任何已有 slug 不改写历史版本。
 
-- [ ] **Step 4: 增加命令行**
+- [x] **Step 4: 增加命令行**
 
 `python -m app.platform.v1_cli validate --root data/exhibition_v1` 输出四区十二项统计。
 
@@ -124,7 +124,7 @@ Expected: FAIL，导入模块不存在。
 
 `python -m app.platform.v1_cli acceptance --org hunan-demo` 输出 JSON；未达到 12 个完整发布展项时退出码为 1。
 
-- [ ] **Step 5: 运行测试并提交**
+- [x] **Step 5: 运行测试并提交**
 
 Run: `pytest tests/platform/test_v1_seeding.py -v`
 
@@ -147,25 +147,25 @@ git commit -m "feat: 增加正式内容幂等导入与V1验收"
 - `GET /privacy`、`GET /privacy.html` 返回静态隐私页面；`GET /privacy.css` 返回样式。
 - `OfflineCache.shellForPath("/privacy") == "/privacy.html"`；`PRECACHE_URLS` 包含隐私页和样式。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 测试页面返回 200，并包含以下主题：免注册、不收集姓名手机号学校班级、学生答案与成绩、匿名统计、24 小时回答快照、90 天反馈、聚合统计、Cookie、IndexedDB 与 Service Worker、模型接收的问题和已审核片段、第三方模型训练与地域条款、DeepSeek 开放平台隐私政策链接、不用于广告、异常数据处理、GitHub Issue 联系入口。测试首页、展项页和任务页均链接 `/privacy`。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `pytest tests/platform/test_privacy_page.py -v`
 
 Expected: FAIL，`/privacy` 返回 404。
 
-- [ ] **Step 3: 编写静态隐私页面和样式**
+- [x] **Step 3: 编写静态隐私页面和样式**
 
 页面不得包含追踪脚本、广告或表单。明确当前公共演示环境部署在 Render，使用兼容 OpenAI 的第三方模型服务，公共部署当前可能使用 DeepSeek API；正式机构部署的模型、地域、留存和训练条款由合同披露，运营方切换服务商时必须同步更新说明。
 
-- [ ] **Step 4: 接入路由、页面链接和缓存**
+- [x] **Step 4: 接入路由、页面链接和缓存**
 
 缓存版本改为 `20261229-1`；加入 `/privacy.html`、`/privacy.css`，并让 `/privacy` 导航离线回退到 `/privacy.html`。
 
-- [ ] **Step 5: 运行测试并提交**
+- [x] **Step 5: 运行测试并提交**
 
 Run: `pytest tests/platform/test_privacy_page.py tests/platform/test_offline_cache_behavior.py -v`
 
@@ -186,21 +186,21 @@ git commit -m "feat: 增加完整隐私说明与离线访问"
 - `verify_sqlite_backup(path: Path) -> BackupInfo`。
 - `restore_sqlite(backup: Path, target: Path, *, confirm: bool) -> BackupInfo`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 用临时 SQLite 数据库插入一条机构和一条展项记录，备份后用 `PRAGMA integrity_check` 返回 `ok`；修改原库后，只有 `confirm=True` 才能恢复并还原原记录；`confirm=False`、损坏文件、缺少核心表的文件均拒绝。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `pytest tests/platform/test_db_backup.py -v`
 
 Expected: FAIL，模块不存在。
 
-- [ ] **Step 3: 实现备份与确认式恢复**
+- [x] **Step 3: 实现备份与确认式恢复**
 
 使用 SQLite backup API 生成临时文件，验证 `organizations`、`users`、`content_versions` 等核心表存在后再原子替换目标；恢复不得接受未经确认的调用。
 
-- [ ] **Step 4: 运行测试并提交**
+- [x] **Step 4: 运行测试并提交**
 
 Run: `pytest tests/platform/test_db_backup.py -v`
 
@@ -220,21 +220,21 @@ git commit -m "feat: 增加SQLite备份校验与确认式恢复"
 - `BudgetDrillResult(organization_cap_blocked, platform_cap_blocked, first_reservation_succeeded)`。
 - `run_budget_drill(now: datetime | None = None) -> BudgetDrillResult`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 机构月度预算只允许一次调用时，第一次 `reserve_ai_call` 返回预留，第二次返回 `None`。平台硬上限只允许一次调用时，甲机构第一次成功，乙机构第一次被平台硬上限阻止。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `pytest tests/platform/test_drills.py -v`
 
 Expected: FAIL，模块不存在。
 
-- [ ] **Step 3: 实现临时数据库演练**
+- [x] **Step 3: 实现临时数据库演练**
 
 演练只使用内存 SQLite；不得连接 `SessionLocal`、生产数据库或模型 API。使用 `unittest.mock.patch.dict` 临时设置 `PLATFORM_MONTHLY_BUDGET_CENTS`，结束后恢复环境。
 
-- [ ] **Step 4: 实现运维 CLI**
+- [x] **Step 4: 实现运维 CLI**
 
 `python -m app.platform.ops_cli backup-sqlite --source data/platform.db --output backups/platform.sqlite3`。
 
@@ -244,7 +244,7 @@ Expected: FAIL，模块不存在。
 
 `python -m app.platform.ops_cli budget-drill`。
 
-- [ ] **Step 5: 运行测试并提交**
+- [x] **Step 5: 运行测试并提交**
 
 Run: `pytest tests/platform/test_drills.py -v`
 
@@ -266,25 +266,25 @@ git commit -m "feat: 增加预算熔断与备份恢复命令"
 - 运维文档覆盖隐私数据地图、Render PostgreSQL 备份、恢复前验证、部署回滚、预算熔断、保存期限清理、监控和事故处理。
 - 试点手册覆盖 4 周交付、来源权利表、模型数据条款、机构合同边界、匿名指标、试点验收和 20 万元预算使用。
 
-- [ ] **Step 1: 写文档契约测试**
+- [x] **Step 1: 写文档契约测试**
 
 测试文档存在并包含关键段落：Render PostgreSQL、`pg_dump`、隔离库恢复、应用回滚不等于数据库回滚、预算熔断、DeepSeek 书面条款、4 周试点、只读任务不收集学生答案、3 个试点中至少 2 个继续或付费、隐私页、V1 验收命令。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `pytest tests/platform/test_plan4_docs.py -v`
 
 Expected: FAIL，文档不存在。
 
-- [ ] **Step 3: 编写运维与试点文档**
+- [x] **Step 3: 编写运维与试点文档**
 
 PostgreSQL 备份使用 `pg_dump --format=custom`，恢复先在隔离数据库执行 `pg_restore` 并运行 `alembic current`、核心表计数和公开接口冒烟；验证后按变更窗口切换。Render 页面回滚只回滚应用版本，不回滚数据库。
 
-- [ ] **Step 4: 更新 README 与运行手册**
+- [x] **Step 4: 更新 README 与运行手册**
 
 增加 `/privacy`、正式内容包命令、验收命令、备份恢复命令和“计划 4 已完成/仍需现场试点”边界。
 
-- [ ] **Step 5: 运行测试并提交**
+- [x] **Step 5: 运行测试并提交**
 
 Run: `pytest tests/platform/test_plan4_docs.py -v`
 
@@ -301,21 +301,21 @@ git commit -m "docs: 完成展馆运维硬化与试点手册"
 **Interfaces:**
 - 使用真实 SQLite 表、现有内容服务、12 项内容包和两个不同账号完成编辑提交、审核发布、读取公开版本和验收检查。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 测试经用户确认的导入生成 4 个展区、12 个已发布展项；每个展项公开读取均有 4 模式、至少 2 个推荐问题和来源；重复导入不新增版本；验收报告 `ready=True`；公开页面路由包含计划 4 展项；隐私页和内容包的来源链接可达于静态契约测试。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `pytest tests/platform/test_v1_e2e.py -v`
 
 Expected: FAIL，端到端测试尚未接通。
 
-- [ ] **Step 3: 实现测试固定装置并修复实现问题**
+- [x] **Step 3: 实现测试固定装置并修复实现问题**
 
 使用临时 SQLite 文件，创建机构、owner、editor、reviewer 和角色；测试结束后关闭引擎。
 
-- [ ] **Step 4: 运行全量验证**
+- [x] **Step 4: 运行全量验证**
 
 Run: `pytest tests -q`
 
@@ -327,7 +327,7 @@ Run: `python -m app.platform.v1_cli validate --root data/exhibition_v1`。
 
 Run: `python -m app.platform.ops_cli budget-drill`。
 
-- [ ] **Step 5: 提交验收**
+- [x] **Step 5: 提交验收**
 
 ```powershell
 git add tests/platform/test_v1_e2e.py
