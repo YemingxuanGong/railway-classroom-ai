@@ -242,11 +242,7 @@ def get_public_task(
     sheet = db.query(TaskSheet).filter_by(
         activity_code=activity_code, state="active"
     ).one_or_none()
-    if (
-        sheet is None
-        or sheet.active_version_id is None
-        or (sheet.active_version_id is None)
-    ):
+    if sheet is None or sheet.active_version_id is None:
         raise TaskNotFound("任务单不存在、已撤回或已过期")
     version = db.query(TaskSheetVersion).filter_by(
         id=sheet.active_version_id,
@@ -270,8 +266,29 @@ def get_public_task(
     }
     if not referenced_pairs:
         raise TaskNotFound("任务单不存在、已撤回或已过期")
-    live_pairs = set(
+    exhibit_ids = {exhibit_id for exhibit_id, _ in referenced_pairs}
+    version_ids = {content_version_id for _, content_version_id in referenced_pairs}
+    snapshot_pairs = set(
         db.query(Exhibit.id, ContentVersion.id)
+        .join(
+            ContentVersion,
+            and_(
+                ContentVersion.exhibit_id == Exhibit.id,
+                ContentVersion.organization_id == Exhibit.organization_id,
+            ),
+        )
+        .filter(
+            Exhibit.organization_id == sheet.organization_id,
+            ContentVersion.organization_id == sheet.organization_id,
+            ContentVersion.state.in_(("published", "superseded")),
+            Exhibit.id.in_(exhibit_ids),
+            ContentVersion.id.in_(version_ids),
+        )
+        .all()
+    )
+    live_exhibit_ids = {
+        row[0]
+        for row in db.query(Exhibit.id)
         .join(
             ContentVersion,
             and_(
@@ -284,12 +301,13 @@ def get_public_task(
             Exhibit.organization_id == sheet.organization_id,
             ContentVersion.organization_id == sheet.organization_id,
             ContentVersion.state == "published",
-            Exhibit.id.in_({exhibit_id for exhibit_id, _ in referenced_pairs}),
-            ContentVersion.id.in_({version_id for _, version_id in referenced_pairs}),
+            Exhibit.id.in_(exhibit_ids),
         )
         .all()
-    )
-    if not referenced_pairs.issubset(live_pairs):
+    }
+    if not referenced_pairs.issubset(snapshot_pairs) or not exhibit_ids.issubset(
+        live_exhibit_ids
+    ):
         raise TaskNotFound("任务单不存在、已撤回或已过期")
     return PublicTaskView(
         organization=organization, sheet=sheet, version=version, items=items

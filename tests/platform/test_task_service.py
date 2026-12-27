@@ -2,8 +2,19 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.platform.models import AuditLog, Membership, MembershipRole, User
-from app.platform.content_service import withdraw_version
+from app.platform.content_service import (
+    approve_and_publish,
+    create_revision_from_published,
+    submit_for_review,
+    withdraw_version,
+)
+from app.platform.models import (
+    AuditLog,
+    ContentVersion,
+    Membership,
+    MembershipRole,
+    User,
+)
 from app.platform.task_models import TaskOpenCounter
 from app.platform.task_schemas import TaskItemInput, TaskSheetInput
 from app.platform.task_service import (
@@ -162,5 +173,41 @@ def test_withdrawing_referenced_exhibit_invalidates_public_task(db_session):
         "展项内容维护",
     )
 
+    with pytest.raises(TaskNotFound):
+        get_public_task(db_session, sheet.activity_code)
+
+
+def test_new_exhibit_version_keeps_task_snapshot_until_exhibit_is_withdrawn(db_session):
+    fixture = published_fixture(db_session, slug="task-snapshot-after-revision")
+    first_version_id = fixture.exhibit.published_version_id
+    sheet = create_task_sheet(db_session, fixture.org.id, fixture.owner.id, task_payload(fixture))
+    publish_task_sheet(db_session, fixture.org.id, fixture.owner.id, sheet.id)
+
+    draft = create_revision_from_published(
+        db_session,
+        fixture.org.id,
+        first_version_id,
+        fixture.editor.id,
+    )
+    submit_for_review(db_session, fixture.org.id, draft.id, fixture.editor.id)
+    second_version = approve_and_publish(
+        db_session,
+        fixture.org.id,
+        draft.id,
+        fixture.reviewer.id,
+        "新版内容审核通过",
+    )
+
+    view = get_public_task(db_session, sheet.activity_code)
+    assert view.items[0].content_version_id == first_version_id
+    assert db_session.get(ContentVersion, first_version_id).state == "superseded"
+
+    withdraw_version(
+        db_session,
+        fixture.org.id,
+        second_version.id,
+        fixture.reviewer.id,
+        "展项内容维护",
+    )
     with pytest.raises(TaskNotFound):
         get_public_task(db_session, sheet.activity_code)
