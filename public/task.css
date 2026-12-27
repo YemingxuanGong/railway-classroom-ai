@@ -9,6 +9,8 @@ h2 { margin:0 0 12px; color:var(--rail); font-size:1.45rem; }
 #task-meta,#task-status { color:var(--soft); }
 #task-status { margin:22px 0; padding:14px; border-radius:9px; background:#ebe7dd; }
 #task-status.error { color:#8b3728; background:#f8ded8; }
+.offline-banner { margin:18px 0 0; padding:12px 14px; border-radius:9px; color:#784c0b; background:#fbe9c9; font-size:.85rem; }
+#task-retry { min-height:38px; padding:8px 14px; border:0; border-radius:7px; color:white; background:var(--rail); font:inherit; cursor:pointer; }
 #task-content { margin-top:24px; padding:24px; border-radius:14px; background:#fffdf8; box-shadow:0 18px 55px rgba(18,60,74,.1); }
 .task-notice { padding:12px 14px; border-left:4px solid var(--signal); background:#fff1e8; font-size:.85rem; }
 .task-items { margin:22px 0; padding:0; list-style:none; counter-reset:task; }

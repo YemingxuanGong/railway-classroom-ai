@@ -14,6 +14,8 @@ def test_public_task_page_and_assets_are_served():
     assert "研学任务单" in page.text
     assert css.status_code == 200
     assert script.status_code == 200
+    assert client.get("/manifest.webmanifest").status_code == 200
+    assert client.get("/sw.js").status_code == 200
 
 
 def test_task_page_is_read_only_and_has_no_student_identity_fields():
@@ -26,3 +28,10 @@ def test_task_page_is_read_only_and_has_no_student_identity_fields():
     assert "student-name" not in page
     assert "innerHTML" not in script
     assert "/api/public/tasks/" in script
+    assert 'id="offline-banner"' in page
+    assert 'id="task-retry"' in page
+    assert '<script src="/offline-cache.js" defer></script>' in page
+    assert "OfflineCache.registerServiceWorker(navigator)" in script
+    assert "X-Railway-Cache" in script
+    assert "innerHTML" not in script
+    assert "localStorage" in script

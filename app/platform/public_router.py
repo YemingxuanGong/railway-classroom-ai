@@ -128,6 +128,13 @@ def exhibit_page(org_slug: str, exhibit_slug: str) -> FileResponse:
     return FileResponse(PUBLIC_DIR / "exhibit.html")
 
 
+@router.get("/exhibit.html", include_in_schema=False)
+def exhibit_shell() -> FileResponse:
+    """供 Service Worker 预缓存的可复用公开讲解页面外壳。"""
+
+    return FileResponse(PUBLIC_DIR / "exhibit.html")
+
+
 @router.get("/exhibit.css", include_in_schema=False)
 def exhibit_stylesheet() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "exhibit.css", media_type="text/css")
@@ -141,6 +148,35 @@ def exhibit_script() -> FileResponse:
 @router.get("/exhibit-cache.js", include_in_schema=False)
 def exhibit_cache_script() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "exhibit-cache.js", media_type="text/javascript")
+
+
+@router.get("/offline-cache.js", include_in_schema=False)
+def offline_cache_script() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "offline-cache.js", media_type="text/javascript")
+
+
+@router.get("/sw.js", include_in_schema=False)
+def service_worker_script() -> FileResponse:
+    """Service Worker 必须位于根路径；禁止长期缓存以便及时更新。"""
+
+    return FileResponse(
+        PUBLIC_DIR / "sw.js",
+        media_type="text/javascript",
+        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+    )
+
+
+@router.get("/manifest.webmanifest", include_in_schema=False)
+def web_app_manifest() -> FileResponse:
+    return FileResponse(
+        PUBLIC_DIR / "manifest.webmanifest",
+        media_type="application/manifest+json",
+    )
+
+
+@router.get("/app-icon.svg", include_in_schema=False)
+def web_app_icon() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "app-icon.svg", media_type="image/svg+xml")
 
 
 @router.get(

@@ -3,8 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#123c4a" />
     <title>研学任务单 · 铁路小课堂</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/app-icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/task.css" />
+    <script src="/offline-cache.js" defer></script>
     <script src="/task.js" defer></script>
   </head>
   <body>
@@ -15,13 +19,18 @@
         <p id="task-meta"></p>
       </header>
 
+      <div id="offline-banner" class="offline-banner" hidden>
+        当前网络不可用，正在查看本机缓存的已审核任务单。恢复网络后会重新核对内容版本与有效期。
+      </div>
       <p id="task-status" role="status">正在读取任务单…</p>
+      <button id="task-retry" type="button" hidden>重新加载</button>
 
       <article id="task-content" hidden>
         <h2 id="task-title"></h2>
         <p id="task-instructions"></p>
         <p class="task-notice">
           本页面仅提供任务单浏览，不提交答案，不记录个人成绩。
+          已审核任务文字可能保存在本机浏览器中，用于弱网只读查看。
         </p>
         <ol id="task-items" class="task-items"></ol>
         <p id="task-expiry" class="task-expiry"></p>

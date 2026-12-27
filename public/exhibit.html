@@ -3,8 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#123c4a" />
     <title>展项讲解 · 铁路小课堂</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/app-icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/exhibit.css" />
+    <script src="/offline-cache.js" defer></script>
     <script src="/exhibit-cache.js" defer></script>
     <script src="/exhibit.js" defer></script>
   </head>
@@ -81,7 +85,8 @@
 
       <p id="privacy-note" class="privacy-note">
         本页面无需注册，不收集姓名和手机号。匿名使用数据仅用于展项改进；
-        提问内容、讲解模式和检索到的已审核资料会发送给模型服务。请勿输入个人信息。
+        提问内容、讲解模式和检索到的已审核资料会发送给模型服务。为支持弱网阅读，
+        浏览器会缓存最近访问的已审核展项文字和内容版本；不会缓存模型回答、密钥或个人信息。
       </p>
     </main>
   </body>

@@ -64,6 +64,13 @@ def task_page(activity_code: str) -> FileResponse:
     return FileResponse(PUBLIC_DIR / "task.html")
 
 
+@public_router.get("/task.html", include_in_schema=False)
+def task_shell() -> FileResponse:
+    """供 Service Worker 预缓存的可复用公开任务单外壳。"""
+
+    return FileResponse(PUBLIC_DIR / "task.html")
+
+
 @public_router.get("/task.css", include_in_schema=False)
 def task_stylesheet() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "task.css", media_type="text/css")

@@ -1,0 +1,19 @@
+{
+  "name": "铁路小课堂 · 展馆讲解助手",
+  "short_name": "铁路小课堂",
+  "description": "面向公众的铁路科普扫码讲解与教师研学任务页面。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f1e8",
+  "theme_color": "#123c4a",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
