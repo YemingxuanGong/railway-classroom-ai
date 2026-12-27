@@ -7,7 +7,7 @@
   }
   root.OfflineCache = api;
 })(typeof globalThis !== "undefined" ? globalThis : self, function createOfflineCache() {
-  const CACHE_VERSION = "20261229-2";
+  const CACHE_VERSION = "20261229-3";
   const STATIC_CACHE = `railway-public-static-${CACHE_VERSION}`;
   const DATA_CACHE = "railway-public-data-v1";
   const STATIC_CACHE_PREFIX = "railway-public-static-";
@@ -24,6 +24,9 @@
     "/privacy.css",
     "/rail-theme.css",
     "/rail-hero.svg",
+    "/images/rail-landscape.jpg",
+    "/images/rail-night-closeup.jpg",
+    "/images/rail-night-platform.jpg",
     "/manifest.webmanifest",
     "/app-icon.svg",
   ]);
