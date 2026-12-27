@@ -11,4 +11,6 @@ def db_session(tmp_path):
     Session = sessionmaker(bind=engine, expire_on_commit=False)
     with Session() as session:
         yield session
-    Base.metadata.drop_all(engine)
+    # SQLite 不允许按任意顺序删除带循环外键的表；每个测试使用独立临时库，
+    # 关闭连接后由 pytest 清理目录即可。
+    engine.dispose()

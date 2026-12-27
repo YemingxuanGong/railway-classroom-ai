@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.platform.task_models import (
     TaskOpenCounter,
     TaskSheet,
+    TaskSheetImmutableError,
     TaskSheetItem,
     TaskSheetVersion,
 )
@@ -164,3 +165,60 @@ def test_published_task_version_and_items_are_immutable(db_session):
     item.task_text = "被篡改"
     with pytest.raises(Exception, match="不可修改"):
         db_session.commit()
+
+
+def test_cannot_add_item_after_task_version_is_published(db_session):
+    fixture = seed_org_roles(db_session, slug="task-no-late-items")
+    sheet, version, _item, published = _build_task(db_session, fixture)
+    version.state = "published"
+    version.published_at = datetime.now(timezone.utc)
+    sheet.active_version_id = version.id
+    sheet.state = "active"
+    db_session.commit()
+
+    db_session.add(
+        TaskSheetItem(
+            organization_id=fixture.org.id,
+            task_version_id=version.id,
+            exhibit_id=fixture.exhibit.id,
+            content_version_id=published.id,
+            sort_order=2,
+            title_snapshot="后补题目",
+            task_text="不应写入",
+            suggested_questions_json=[],
+            source_snapshot_json=[],
+        )
+    )
+    with pytest.raises(TaskSheetImmutableError):
+        db_session.commit()
+    db_session.rollback()
+
+
+def test_active_version_must_belong_to_same_sheet_and_organization(db_session):
+    fixture = seed_org_roles(db_session, slug="task-active-owner")
+    sheet, version, _item, _published = _build_task(db_session, fixture)
+    other_sheet = TaskSheet(
+        organization_id=fixture.org.id,
+        created_by=fixture.owner.id,
+        activity_code="other-task-sheet",
+        state="draft",
+    )
+    db_session.add(other_sheet)
+    db_session.flush()
+    other_version = TaskSheetVersion(
+        organization_id=fixture.org.id,
+        task_sheet_id=other_sheet.id,
+        version_number=1,
+        state="draft",
+        title="另一个任务",
+        instructions="",
+        age_range="全年龄",
+        created_by=fixture.owner.id,
+    )
+    db_session.add(other_version)
+    db_session.commit()
+
+    sheet.active_version_id = other_version.id
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+    db_session.rollback()

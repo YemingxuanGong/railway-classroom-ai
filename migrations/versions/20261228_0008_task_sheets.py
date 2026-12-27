@@ -75,6 +75,25 @@ def upgrade() -> None:
         "ix_task_sheet_versions_created_by", "task_sheet_versions", ["created_by"]
     )
 
+    # SQLite accepts forward table references inline; PostgreSQL requires the
+    # referenced task_sheet_versions table to exist first.
+    if op.get_bind().dialect.name == "sqlite":
+        with op.batch_alter_table("task_sheets", recreate="always") as batch_op:
+            batch_op.create_foreign_key(
+                "fk_task_sheet_active_same_sheet_version",
+                "task_sheet_versions",
+                ["organization_id", "id", "active_version_id"],
+                ["organization_id", "task_sheet_id", "id"],
+            )
+    else:
+        op.create_foreign_key(
+            "fk_task_sheet_active_same_sheet_version",
+            "task_sheets",
+            "task_sheet_versions",
+            ["organization_id", "id", "active_version_id"],
+            ["organization_id", "task_sheet_id", "id"],
+        )
+
     op.create_table(
         "task_sheet_items",
         sa.Column("id", sa.String(length=36), nullable=False),
@@ -173,6 +192,19 @@ def downgrade() -> None:
     op.drop_index("ix_task_sheet_versions_created_by", table_name="task_sheet_versions")
     op.drop_index("ix_task_sheet_versions_task_sheet_id", table_name="task_sheet_versions")
     op.drop_index("ix_task_sheet_versions_organization_id", table_name="task_sheet_versions")
+
+    if op.get_bind().dialect.name == "sqlite":
+        with op.batch_alter_table("task_sheets", recreate="always") as batch_op:
+            batch_op.drop_constraint(
+                "fk_task_sheet_active_same_sheet_version", type_="foreignkey"
+            )
+    else:
+        op.drop_constraint(
+            "fk_task_sheet_active_same_sheet_version",
+            "task_sheets",
+            type_="foreignkey",
+        )
+
     op.drop_table("task_sheet_versions")
 
     op.drop_index("ix_task_sheets_created_by", table_name="task_sheets")

@@ -6,7 +6,7 @@ import secrets
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint, event, inspect
+from sqlalchemy import JSON, DateTime, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint, event, inspect, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.platform.db import Base
@@ -29,6 +29,16 @@ class TaskSheet(Base):
     __table_args__ = (
         UniqueConstraint("activity_code", name="uq_task_sheet_activity_code"),
         UniqueConstraint("organization_id", "id", name="uq_task_sheet_org_id"),
+        ForeignKeyConstraint(
+            ["organization_id", "id", "active_version_id"],
+            [
+                "task_sheet_versions.organization_id",
+                "task_sheet_versions.task_sheet_id",
+                "task_sheet_versions.id",
+            ],
+            name="fk_task_sheet_active_same_sheet_version",
+            use_alter=True,
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
@@ -151,3 +161,12 @@ def _block_published_task_version_update(mapper, connection, target: TaskSheetVe
 @event.listens_for(TaskSheetItem, "before_delete")
 def _block_task_item_mutation(mapper, connection, target: TaskSheetItem) -> None:
     raise TaskSheetImmutableError("任务题目快照不可修改")
+
+
+@event.listens_for(TaskSheetItem, "before_insert")
+def _block_insert_into_published_task_version(mapper, connection, target: TaskSheetItem) -> None:
+    state = connection.execute(
+        select(TaskSheetVersion.state).where(TaskSheetVersion.id == target.task_version_id)
+    ).scalar_one_or_none()
+    if state is not None and state != "draft":
+        raise TaskSheetImmutableError("只有草稿任务版本可以增加题目")
