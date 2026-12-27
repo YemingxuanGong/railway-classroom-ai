@@ -308,6 +308,11 @@ def admin_script() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "admin.js", media_type="text/javascript")
 
 
+@app.get("/stats-ui.js", include_in_schema=False)
+def stats_ui_script() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "stats-ui.js", media_type="text/javascript")
+
+
 @app.get("/styles.css", include_in_schema=False)
 def stylesheet() -> FileResponse:
     """本地开发直接提供样式；Vercel 会从 public/ 目录通过 CDN 提供同一路径。"""

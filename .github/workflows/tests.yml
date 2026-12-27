@@ -63,6 +63,7 @@ jobs:
           node --check public/app.js
           node --check public/storage.js
           node --check public/admin.js
+          node --check public/stats-ui.js
           node --check public/task-ui.js
           node --check public/exhibit.js
           node --check public/exhibit-cache.js
