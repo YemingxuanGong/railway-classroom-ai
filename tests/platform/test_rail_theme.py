@@ -45,6 +45,10 @@ def test_rail_theme_defines_track_ticket_and_responsive_contracts() -> None:
     required_selectors = (
         "body.rail-page::before",
         ".rail-hero-art",
+        "body.rail-home .rail-gallery-grid",
+        "body.rail-home .rail-photo::after",
+        "body.rail-exhibit .exhibit-photo::after",
+        'url("/images/rail-night-platform.jpg")',
         "body.rail-home .topic-card::before",
         "body.rail-home .document-panel::before",
         "body.rail-exhibit .mode-switcher::before",
@@ -80,9 +84,12 @@ def test_offline_precache_includes_shared_theme_and_illustration() -> None:
     script = r"""
 const assert = require('node:assert/strict');
 const cache = require('./public/offline-cache.js');
-assert.equal(cache.CACHE_VERSION, '20261229-2');
+assert.equal(cache.CACHE_VERSION, '20261229-3');
 assert.equal(cache.PRECACHE_URLS.includes('/rail-theme.css'), true);
 assert.equal(cache.PRECACHE_URLS.includes('/rail-hero.svg'), true);
+assert.equal(cache.PRECACHE_URLS.includes('/images/rail-landscape.jpg'), true);
+assert.equal(cache.PRECACHE_URLS.includes('/images/rail-night-closeup.jpg'), true);
+assert.equal(cache.PRECACHE_URLS.includes('/images/rail-night-platform.jpg'), true);
 """
     result = subprocess.run(
         ["node", "-e", script],
@@ -92,3 +99,21 @@ assert.equal(cache.PRECACHE_URLS.includes('/rail-hero.svg'), true);
         capture_output=True,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_railway_photos_are_served_and_used_on_public_pages() -> None:
+    for path in (
+        "/images/rail-landscape.jpg",
+        "/images/rail-night-closeup.jpg",
+        "/images/rail-night-platform.jpg",
+    ):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/jpeg"
+        assert len(response.content) > 30_000
+
+    home = client.get("/").text
+    exhibit = client.get("/exhibit/hunan-demo/bogie-stability").text
+    assert "/images/rail-landscape.jpg" in home
+    assert "/images/rail-night-platform.jpg" in home
+    assert "/images/rail-night-closeup.jpg" in exhibit

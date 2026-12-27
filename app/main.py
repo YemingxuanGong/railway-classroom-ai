@@ -336,6 +336,21 @@ def railway_hero_illustration() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "rail-hero.svg", media_type="image/svg+xml")
 
 
+@app.get("/images/rail-landscape.jpg", include_in_schema=False)
+def railway_landscape_photo() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "images" / "rail-landscape.jpg", media_type="image/jpeg")
+
+
+@app.get("/images/rail-night-closeup.jpg", include_in_schema=False)
+def railway_night_closeup_photo() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "images" / "rail-night-closeup.jpg", media_type="image/jpeg")
+
+
+@app.get("/images/rail-night-platform.jpg", include_in_schema=False)
+def railway_night_platform_photo() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "images" / "rail-night-platform.jpg", media_type="image/jpeg")
+
+
 @app.get("/app.js", include_in_schema=False)
 def application_script() -> FileResponse:
     """提供页面交互脚本。"""
