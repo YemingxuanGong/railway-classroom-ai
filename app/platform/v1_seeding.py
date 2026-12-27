@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
@@ -396,4 +397,36 @@ def inspect_v1_acceptance(
         missing_exhibits=tuple(missing_exhibits),
         incomplete_modes=tuple(incomplete_modes),
         missing_sources=tuple(missing_sources),
+    )
+
+
+def _env_enabled(value: str | None) -> bool:
+    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def seed_v1_from_environment(
+    db: Session,
+    environment: Mapping[str, str],
+) -> SeedResult | None:
+    """Render 免费实例可用的一次性启动导入开关。
+
+    只有 ``SEED_V1_CONTENT=true`` 才执行；默认只创建待审核草稿。
+    发布必须同时设置 ``SEED_V1_PUBLISH=true`` 和
+    ``SEED_V1_CONFIRM_REVIEWED=true``，确保人工确认是独立显式动作。
+    """
+
+    if not _env_enabled(environment.get("SEED_V1_CONTENT")):
+        return None
+    return seed_v1_content(
+        db,
+        load_v1_content(),
+        org_slug=environment.get("SEED_V1_ORG", "hunan-demo"),
+        editor_email=environment.get(
+            "SEED_V1_EDITOR_EMAIL", "editor@hunan-demo.local"
+        ),
+        reviewer_email=environment.get(
+            "SEED_V1_REVIEWER_EMAIL", "owner@hunan-demo.local"
+        ),
+        publish=_env_enabled(environment.get("SEED_V1_PUBLISH")),
+        confirm_reviewed=_env_enabled(environment.get("SEED_V1_CONFIRM_REVIEWED")),
     )

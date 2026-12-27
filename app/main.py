@@ -33,6 +33,7 @@ from app.platform.public_router import router as public_router
 from app.platform.stats_router import router as staff_stats_router
 from app.platform.task_router import public_router as public_task_router
 from app.platform.task_router import staff_router as staff_task_router
+from app.platform.v1_seeding import seed_v1_from_environment
 from app.platform.retention import (
     periodic_retention_loop,
     run_retention_once,
@@ -94,6 +95,7 @@ async def lifespan(_: FastAPI):
     if database_url:
         with SessionLocal() as session:
             bootstrap_from_environment(session, os.environ)
+            seed_v1_from_environment(session, os.environ)
         purge_once = lambda: run_retention_once(SessionLocal)
         await run_retention_safely(purge_once)
         retention_stop = asyncio.Event()
