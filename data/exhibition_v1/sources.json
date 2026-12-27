@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "description": "计划4正式展项使用的公开来源和权利说明。正文由项目自行概括，不收录原文和未授权图片。",
+  "sources": [
+    {
+      "id": "S1",
+      "title": "与0.2毫米较真",
+      "publisher": "中国国家铁路集团有限公司网站（转载工人日报）",
+      "url": "http://wap.china-railway.com.cn/xwzx/mtjj/workercn/202609/t20260901_159411.html",
+      "published_on": "2026-09-01",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对标准轨距和轨道维护事实，正文为项目自行概括，不收录原文。"
+    },
+    {
+      "id": "S2",
+      "title": "铁路安全小常识",
+      "publisher": "肇庆市应急管理局",
+      "url": "https://www.zhaoqing.gov.cn/zqyjgl/gkmlpt/content/3/3118/post_3118974.html",
+      "published_on": "2025-05-24",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对站台安全常识，正文为项目自行概括；现场要求以车站公告和工作人员引导为准。"
+    },
+    {
+      "id": "S3",
+      "title": "速度之变 写在“脸”上",
+      "publisher": "中国国家铁路集团有限公司网站",
+      "url": "http://www.china-railway.com.cn/tlwh/tlbwg/tllwjhsh/201812/t20181228_91967.html",
+      "published_on": "2018-12-28",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对蒸汽、内燃、电力机车和动车组动力布置的基本事实，正文为项目自行概括。"
+    },
+    {
+      "id": "S4",
+      "title": "关于《铁路旅客运输服务质量》标准专家解读",
+      "publisher": "国家铁路局",
+      "url": "https://source.nra.gov.cn/xxgk/gkml/ztjg/bzgf/bzjd/202010/t20201026_319550.shtml",
+      "published_on": "2020-10-26",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对旅客运输服务链的基本环节，正文为项目自行概括。"
+    },
+    {
+      "id": "S5",
+      "title": "从唐胥到京奉：中国铁路从这里走来",
+      "publisher": "中国国家铁路集团有限公司网站（转载新华每日电讯）",
+      "url": "http://www.china-railway.com.cn/xwzx/mtjj/xhs/xinhuanet/202409/t20240906_137803.html",
+      "published_on": "2024-09-06",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对唐胥铁路、京津城际和复兴号发展中的公开事实，正文为项目自行概括。"
+    },
+    {
+      "id": "S6",
+      "title": "火车的“哐当”声是怎么消失的",
+      "publisher": "中国国家铁路集团有限公司网站（转载新华每日电讯）",
+      "url": "http://www.china-railway.com.cn/xwzx/mtjj/xhs/xinhuanet/202405/t20240529_136418.html",
+      "published_on": "2024-05-29",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对轨道主要部件、无缝钢轨和温度应力管理事实，正文为项目自行概括。"
+    },
+    {
+      "id": "S7",
+      "title": "铁路主要技术政策（2013年铁道部令第34号）",
+      "publisher": "国家铁路局",
+      "url": "https://www.nra.gov.cn/xxgk/gkml/ztjg/gfzd/bmgz/202206/t20220624_327442.shtml",
+      "published_on": "2013-01-01",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对高速铁路和客货共线铁路的技术定义，正文为项目自行概括。"
+    },
+    {
+      "id": "S8",
+      "title": "铁路技术管理规程（2006年铁道部令第29号）",
+      "publisher": "国家铁路局",
+      "url": "https://source.nra.gov.cn/xxgk/gkml/ztjg/gfzd/bmgz/202206/t20220624_327439.shtml",
+      "published_on": "2006-10-01",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对客运站设施和信号联锁的基本原则，正文为项目自行概括。"
+    },
+    {
+      "id": "S9",
+      "title": "在高铁站台打伞会触电？",
+      "publisher": "中国国家铁路集团有限公司网站（转载科技日报）",
+      "url": "http://wap.china-railway.com.cn/xwzx/mtjj/kjrb/202507/t20250717_147040.html",
+      "published_on": "2025-07-17",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对接触网和特殊天气站台安全提示，正文为项目自行概括，现场以铁路部门引导为准。"
+    },
+    {
+      "id": "S10",
+      "title": "中国机车分布有没有隐藏的规律？",
+      "publisher": "中国国家铁路集团有限公司网站",
+      "url": "http://www.china-railway.com.cn/xwzx/zhxw/202008/t20200823_108054.html",
+      "published_on": "2020-08-23",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对机车动力和能源类型的基本分类，正文为项目自行概括。"
+    },
+    {
+      "id": "S11",
+      "title": "时代的召唤",
+      "publisher": "中国国家铁路集团有限公司网站",
+      "url": "http://www.china-railway.com.cn/tlwh/tljs/201905/t20190510_94267.html",
+      "published_on": "2019-05-10",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对京张铁路历史地位的公开表述，正文为项目自行概括。"
+    },
+    {
+      "id": "S12",
+      "title": "中国高铁为何能“杯水不洒、立币不倒”",
+      "publisher": "中国国家铁路集团有限公司网站（转载人民日报）",
+      "url": "http://wap.china-railway.com.cn/xwzx/mtjj/rmrb/rmrb/202501/t20250113_140792.html",
+      "published_on": "2025-01-13",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对转向架结构、减振和运行稳定性事实，正文为项目自行概括。"
+    },
+    {
+      "id": "S13",
+      "title": "让最快高铁列车跑得快、停得住",
+      "publisher": "中国国家铁路集团有限公司网站（转载人民日报）",
+      "url": "http://wap.china-railway.com.cn/xwzx/mtjj/rmrb/rmrb/202608/t20260819_159106.html",
+      "published_on": "2026-08-19",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对高速列车制动能量和服务制动难点，正文为项目自行概括。"
+    },
+    {
+      "id": "S14",
+      "title": "中国中车首台“宁东号”氢动力机车下线",
+      "publisher": "中国国家铁路集团有限公司网站（转载科技日报）",
+      "url": "http://wap.china-railway.com.cn/xwzx/mtjj/kjrb/202306/t20230619_128478.html",
+      "published_on": "2023-06-19",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对氢能源机车和减排原理，正文为项目自行概括，不延伸为全路能源结构结论。"
+    },
+    {
+      "id": "S15",
+      "title": "看数字技术如何为“复兴号”赋能",
+      "publisher": "中国国家铁路集团有限公司网站（转载光明日报）",
+      "url": "http://www.china-railway.com.cn/xwzx/mtjj/gmrb/gmrb/202005/t20200506_104153.html",
+      "published_on": "2020-05-06",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对转向架装配、扭矩采集和制造数据管理事实，正文为项目自行概括。"
+    },
+    {
+      "id": "S16",
+      "title": "铁路专用产品检验检测细则",
+      "publisher": "国家铁路局",
+      "url": "https://www.nra.gov.cn/jglz/sbjg/jyjcgf/202512/t20251231_350339.shtml",
+      "published_on": "2025-12-31",
+      "accessed_on": "2026-12-29",
+      "rights_basis": "仅用于核对铁路专用产品工厂检查和抽样检验制度，正文为项目自行概括。"
+    }
+  ]
+}
