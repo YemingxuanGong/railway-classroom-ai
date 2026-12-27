@@ -7,7 +7,7 @@
   }
   root.OfflineCache = api;
 })(typeof globalThis !== "undefined" ? globalThis : self, function createOfflineCache() {
-  const CACHE_VERSION = "20261228-1";
+  const CACHE_VERSION = "20261229-1";
   const STATIC_CACHE = `railway-public-static-${CACHE_VERSION}`;
   const DATA_CACHE = "railway-public-data-v1";
   const STATIC_CACHE_PREFIX = "railway-public-static-";
@@ -20,11 +20,14 @@
     "/offline-cache.js",
     "/task.css",
     "/task.js",
+    "/privacy.html",
+    "/privacy.css",
     "/manifest.webmanifest",
     "/app-icon.svg",
   ]);
   const EXHIBIT_ROUTE = /^\/exhibit\/[^/]+\/[^/]+$/;
   const TASK_ROUTE = /^\/task\/[^/]+$/;
+  const PRIVACY_ROUTE = /^\/privacy(?:\.html)?$/;
   const EXHIBIT_API_ROUTE = /^\/api\/public\/exhibits\/[^/]+\/[^/]+$/;
   const TASK_API_ROUTE = /^\/api\/public\/tasks\/[^/]+$/;
 
@@ -39,6 +42,7 @@
   function shellForPath(pathname) {
     if (EXHIBIT_ROUTE.test(pathname)) return "/exhibit.html";
     if (TASK_ROUTE.test(pathname)) return "/task.html";
+    if (PRIVACY_ROUTE.test(pathname)) return "/privacy.html";
     return null;
   }
 
