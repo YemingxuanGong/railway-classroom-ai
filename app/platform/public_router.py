@@ -94,6 +94,23 @@ def exhibit_page(org_slug: str, exhibit_slug: str) -> FileResponse:
     return FileResponse(PUBLIC_DIR / "exhibit.html")
 
 
+@router.get("/privacy", include_in_schema=False)
+def privacy_page() -> FileResponse:
+    """完整隐私与数据说明；访客无需注册即可阅读。"""
+
+    return FileResponse(PUBLIC_DIR / "privacy.html")
+
+
+@router.get("/privacy.html", include_in_schema=False)
+def privacy_page_alias() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "privacy.html")
+
+
+@router.get("/privacy.css", include_in_schema=False)
+def privacy_stylesheet() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "privacy.css", media_type="text/css")
+
+
 @router.get("/exhibit.html", include_in_schema=False)
 def exhibit_shell() -> FileResponse:
     """供 Service Worker 预缓存的可复用公开讲解页面外壳。"""
