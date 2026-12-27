@@ -11,9 +11,18 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 
 from app.platform.db import Base, create_database_engine
-from app.platform.models import Organization
+from app.platform.models import Exhibit, Exhibition, Organization, Zone
 from app.platform.public_models import PlatformMonthlyUsage, UsageCounter
 from app.platform.quota import _insert_or_bump, reserve_ai_call
+from app.platform.stats_models import (
+    ExhibitUsageCounter,
+    FeedbackTypeDailyCounter,
+)
+from app.platform.stats_service import (
+    increment_exhibit_visit,
+    increment_feedback_type_counter,
+    increment_mode_usage,
+)
 
 
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
@@ -107,4 +116,78 @@ def test_postgres_concurrent_reservations_do_not_exceed_org_daily_cap(
             .one()
         )
         assert counter.ai_quota_used == 1
+
+
+def test_postgres_anonymous_stats_upserts_are_atomic(postgres_engine):
+    session_factory = sessionmaker(bind=postgres_engine, expire_on_commit=False)
+    with session_factory() as session:
+        organization = Organization(
+            slug="postgres-stats",
+            name="PostgreSQL 匿名统计测试机构",
+        )
+        session.add(organization)
+        session.flush()
+        exhibition = Exhibition(
+            organization_id=organization.id,
+            slug="stats-hall",
+            title="统计测试展馆",
+        )
+        session.add(exhibition)
+        session.flush()
+        zone = Zone(
+            organization_id=organization.id,
+            exhibition_id=exhibition.id,
+            slug="stats-zone",
+            title="统计测试展区",
+        )
+        session.add(zone)
+        session.flush()
+        exhibit = Exhibit(
+            organization_id=organization.id,
+            zone_id=zone.id,
+            slug="stats-exhibit",
+            title="统计测试展项",
+        )
+        session.add(exhibit)
+        session.commit()
+        organization_id = organization.id
+        exhibit_id = exhibit.id
+
+    concurrency = 8
+    barrier = Barrier(concurrency)
+    moment = datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc)
+
+    def increment_once(index: int) -> None:
+        with session_factory() as session:
+            barrier.wait(timeout=10)
+            increment_exhibit_visit(
+                session,
+                organization_id,
+                exhibit_id,
+                now=moment,
+            )
+            increment_mode_usage(
+                session,
+                organization_id,
+                exhibit_id,
+                "public" if index % 2 == 0 else "student",
+                now=moment,
+            )
+            increment_feedback_type_counter(
+                session,
+                organization_id,
+                "helpful",
+                now=moment,
+            )
+            session.commit()
+
+    with ThreadPoolExecutor(max_workers=concurrency) as executor:
+        list(executor.map(increment_once, range(concurrency)))
+
+    with session_factory() as session:
+        usage = session.query(ExhibitUsageCounter).one()
+        assert usage.visits == concurrency
+        assert usage.mode_public == concurrency // 2
+        assert usage.mode_student == concurrency // 2
+        assert session.query(FeedbackTypeDailyCounter).one().count == concurrency
 

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.platform.models import AuditLog, Membership, MembershipRole, User
+from app.platform.content_service import withdraw_version
 from app.platform.task_models import TaskOpenCounter
 from app.platform.task_schemas import TaskItemInput, TaskSheetInput
 from app.platform.task_service import (
@@ -145,3 +146,21 @@ def test_task_lifecycle_writes_actor_and_action_audit_logs(db_session):
     assert "task_version.withdraw" in actions
     assert all(log.actor_id == fixture.owner.id for log in logs)
     assert any(log.entity_id == first.id for log in logs)
+
+
+def test_withdrawing_referenced_exhibit_invalidates_public_task(db_session):
+    fixture = published_fixture(db_session, slug="task-withdrawn-exhibit")
+    sheet = create_task_sheet(db_session, fixture.org.id, fixture.owner.id, task_payload(fixture))
+    publish_task_sheet(db_session, fixture.org.id, fixture.owner.id, sheet.id)
+    assert get_public_task(db_session, sheet.activity_code).sheet.id == sheet.id
+
+    withdraw_version(
+        db_session,
+        fixture.org.id,
+        fixture.exhibit.published_version_id,
+        fixture.reviewer.id,
+        "展项内容维护",
+    )
+
+    with pytest.raises(TaskNotFound):
+        get_public_task(db_session, sheet.activity_code)

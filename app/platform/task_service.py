@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import func
+from sqlalchemy import and_, func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -265,6 +265,32 @@ def get_public_task(
         .order_by(TaskSheetItem.sort_order)
         .all()
     )
+    referenced_pairs = {
+        (item.exhibit_id, item.content_version_id) for item in items
+    }
+    if not referenced_pairs:
+        raise TaskNotFound("任务单不存在、已撤回或已过期")
+    live_pairs = set(
+        db.query(Exhibit.id, ContentVersion.id)
+        .join(
+            ContentVersion,
+            and_(
+                ContentVersion.id == Exhibit.published_version_id,
+                ContentVersion.organization_id == Exhibit.organization_id,
+                ContentVersion.exhibit_id == Exhibit.id,
+            ),
+        )
+        .filter(
+            Exhibit.organization_id == sheet.organization_id,
+            ContentVersion.organization_id == sheet.organization_id,
+            ContentVersion.state == "published",
+            Exhibit.id.in_({exhibit_id for exhibit_id, _ in referenced_pairs}),
+            ContentVersion.id.in_({version_id for _, version_id in referenced_pairs}),
+        )
+        .all()
+    )
+    if not referenced_pairs.issubset(live_pairs):
+        raise TaskNotFound("任务单不存在、已撤回或已过期")
     return PublicTaskView(
         organization=organization, sheet=sheet, version=version, items=items
     )
