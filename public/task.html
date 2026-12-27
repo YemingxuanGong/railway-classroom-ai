@@ -3,16 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#123c4a" />
+    <meta name="theme-color" content="#365654" />
     <title>研学任务单 · 铁路小课堂</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/app-icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/task.css" />
+    <link rel="stylesheet" href="/rail-theme.css" />
     <script src="/offline-cache.js" defer></script>
     <script src="/task.js" defer></script>
   </head>
-  <body>
+  <body class="rail-page rail-task">
     <main class="task-shell">
+      <div class="ticket-ribbon" aria-hidden="true">
+        <span>研学专列</span>
+        <strong>STUDY TRAIN</strong>
+        <span>NO. 01</span>
+      </div>
       <header class="task-header">
         <p class="eyebrow">铁路小课堂 · 研学任务</p>
         <h1>研学任务单</h1>

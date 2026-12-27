@@ -64,7 +64,7 @@ assert.equal(cache.shellForPath('/privacy.html'), '/privacy.html');
 assert.equal(cache.shellForPath('/admin'), null);
 assert.equal(cache.PRECACHE_URLS.includes('/privacy.html'), true);
 assert.equal(cache.PRECACHE_URLS.includes('/privacy.css'), true);
-assert.equal(cache.CACHE_VERSION, '20261229-1');
+assert.equal(cache.CACHE_VERSION, '20261229-2');
 """
     result = subprocess.run(
         ["node", "-e", script],
