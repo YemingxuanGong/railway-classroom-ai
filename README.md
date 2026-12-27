@@ -4,6 +4,8 @@
 
 铁路小课堂是一个面向学生的开源铁路科普问答项目，覆盖机车、车站、铁路历史和安全知识。项目采用检索增强生成（RAG）：先在可靠资料中查找证据，再让兼容 OpenAI 接口的模型概括答案，并让用户查看原文和来源。
 
+计划 4 增加 4 个展区、12 个正式展项内容包、完整隐私说明 `/privacy`、数据库备份恢复手册、预算熔断演练和 V1 试点验收。正式内容默认以待审核草稿导入，必须由不同账号人工确认后发布；现场三个湖南试点仍需真实机构参与。
+
 基础铁路科普问答已完成第 1～5 阶段：项目骨架、BM25 检索、有据问答、浏览器本地资料上传和 Render 部署。展馆平台已完成计划 3：双人审核与版本治理、教师研学任务、匿名聚合统计和基础弱网缓存。
 
 线上版本：<https://railway-classroom-ai.onrender.com>
@@ -28,6 +30,16 @@
 - 管理端展示按机构和 UTC 日期汇总的匿名统计：展项访问、模式使用、问答/检索、无结果、反馈类型和任务页面访问次数。
 - 展项和任务页面支持基础弱网缓存：联网时核对并替换版本，在线 404 清除缓存，离线只读已审核文字，不缓存模型回答或密钥。
 - 自动化测试覆盖检索、问答、引用校验、上传解析、机构隔离、公开扫码、教师任务、匿名统计、弱网缓存和页面约定。
+
+## 计划 4：正式内容、隐私与运维硬化
+
+- 正式内容包位于 `data/exhibition_v1`，包含 4 个展区、12 个展项、四种模式、推荐问题、公开来源和权利依据。
+- `python -m app.platform.v1_cli validate` 静态验证内容包；`seed` 默认创建并提交待审核草稿，只有 `--publish --confirm-reviewed` 且编辑和审核账号不同时才发布。
+- `python -m app.platform.v1_cli acceptance --org hunan-demo` 检查 4 个展区、12 个完整已发布展项和来源绑定。
+- `/privacy` 提供完整隐私与数据说明，首页、展项页和任务页均提供入口；公开隐私页和样式进入基础离线缓存。
+- `python -m app.platform.ops_cli backup-sqlite`、`verify-backup`、`restore-sqlite --confirm` 支持本地 SQLite 备份恢复；PostgreSQL 使用 `pg_dump --format=custom`、隔离库 `pg_restore` 和 Render 应用回滚流程。
+- `python -m app.platform.ops_cli budget-drill` 在内存数据库中演练机构月预算和平台月度硬上限。
+- 运维与试点步骤见 `docs/exhibition-operations-hardening.md` 和 `docs/exhibition-pilot-kit.md`。
 
 ## 数据与安全边界
 

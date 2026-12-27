@@ -136,3 +136,15 @@ Render Blueprint 会生成 `ANONYMOUS_IDENTITY_SECRET` 并设置后三项。已�
 - 上线后先在手机浏览器在线打开一个已发布展项及一个有效任务单，再开启飞行模式验证：已访问页面可以只读查看，问题输入被禁用但已输入文字保留，反馈与提问不会离线提交。
 - 恢复网络后页面会自动重新请求当前内容版本；若内容已撤回或替换，公开接口返回 404，页面清除旧文字与本地缓存。
 - 不要把模型回答、密钥或完整离线问答设计成缓存内容；当前离线能力只覆盖已审核文字、来源摘要、任务单和版本号。
+
+## 8. 计划 4 正式内容、隐私与运维命令
+
+- 完整隐私说明位于 `/privacy`，静态文件为 `public/privacy.html` 和 `public/privacy.css`；首页、展项页和任务页均提供入口。
+- 正式内容包位于 `data/exhibition_v1`。先执行 `python -m app.platform.v1_cli validate`，再由编辑和审核账号人工核对。
+- 导入命令：`python -m app.platform.v1_cli seed --org hunan-demo --editor-email editor@hunan-demo.local --reviewer-email owner@hunan-demo.local`。不带发布参数时只创建并提交待审核草稿。
+- 只有人工确认后才增加 `--publish --confirm-reviewed`；编辑与审核必须是不同账号，已有已发布 slug 不会被无痕覆盖。
+- 验收命令：`python -m app.platform.v1_cli acceptance --org hunan-demo`。退出码为 0 表示已有 4 个展区、12 个完整发布展项和有效来源。
+- 本地 SQLite 备份与验证使用 `python -m app.platform.ops_cli backup-sqlite` 和 `verify-backup`；恢复必须停止写入并显式传入 `--confirm`。
+- Render PostgreSQL 备份、隔离库恢复、应用回滚和事故处理见 `docs/exhibition-operations-hardening.md`。
+- 预算熔断本地演练使用 `python -m app.platform.ops_cli budget-drill`；生产演练仅在维护窗口调整临时预算，完成后恢复并记录。
+- 3 个湖南试点的 4 周交付、内容授权、合同和验收表见 `docs/exhibition-pilot-kit.md`。
