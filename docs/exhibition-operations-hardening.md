@@ -141,3 +141,12 @@ python -m app.platform.ops_cli budget-drill
 - 预算熔断演练通过，检索在额度耗尽后仍可用。
 - Render 已保留上一个 Live 版本用于应用回滚。
 - 内容来源、权利依据、模型数据条款和机构合同由负责人确认。
+
+## 10. Render 免费实例的正式内容启动导入
+
+Render 免费 Web Service 不支持 Shell。不要为此直接升级实例，可使用幂等的启动导入开关：
+
+1. 在 Render Environment Variables 临时增加 `SEED_V1_CONTENT=true`，然后执行 Manual Deploy 或重启服务。启动只创建来源、展区和待审核草稿，不发布 AI 辅助内容。
+2. 负责人登录 `/admin` 核对 4 个展区、12 个展项、四种模式、推荐问题、来源和权利依据。
+3. 人工确认后，再临时增加 `SEED_V1_PUBLISH=true` 和 `SEED_V1_CONFIRM_REVIEWED=true`，重新部署。不同账号的审核分离仍会执行。
+4. 确认线上公开展项和验收结果后，删除三个 `SEED_V1_*` 临时变量。开关本身幂等，重复启动不会重复创建来源、展项或版本，但不应长期保留发布确认变量。

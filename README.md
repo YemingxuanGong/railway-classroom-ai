@@ -40,6 +40,7 @@
 - `python -m app.platform.ops_cli backup-sqlite`、`verify-backup`、`restore-sqlite --confirm` 支持本地 SQLite 备份恢复；PostgreSQL 使用 `pg_dump --format=custom`、隔离库 `pg_restore` 和 Render 应用回滚流程。
 - `python -m app.platform.ops_cli budget-drill` 在内存数据库中演练机构月预算和平台月度硬上限。
 - 运维与试点步骤见 `docs/exhibition-operations-hardening.md` 和 `docs/exhibition-pilot-kit.md`。
+- Render 免费实例不支持 Shell 时，可临时设置 `SEED_V1_CONTENT=true` 后重新部署；启动时只创建待审核草稿。人工核对后，再临时增加 `SEED_V1_PUBLISH=true` 和 `SEED_V1_CONFIRM_REVIEWED=true` 并重新部署，完成后删除这些临时变量。
 
 ## 数据与安全边界
 

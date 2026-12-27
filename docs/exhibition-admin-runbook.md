@@ -148,3 +148,4 @@ Render Blueprint 会生成 `ANONYMOUS_IDENTITY_SECRET` 并设置后三项。已�
 - Render PostgreSQL 备份、隔离库恢复、应用回滚和事故处理见 `docs/exhibition-operations-hardening.md`。
 - 预算熔断本地演练使用 `python -m app.platform.ops_cli budget-drill`；生产演练仅在维护窗口调整临时预算，完成后恢复并记录。
 - 3 个湖南试点的 4 周交付、内容授权、合同和验收表见 `docs/exhibition-pilot-kit.md`。
+- Render 免费实例没有 Shell 时，可在 Environment Variables 临时设置 `SEED_V1_CONTENT=true` 并重新部署。启动只导入待审核草稿；人工审核后再设置 `SEED_V1_PUBLISH=true` 和 `SEED_V1_CONFIRM_REVIEWED=true` 重新部署。发布完成后删除临时变量。
