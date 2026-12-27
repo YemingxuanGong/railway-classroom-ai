@@ -57,6 +57,10 @@ def test_teacher_api_publish_and_anonymous_public_read(api_client, db_session):
     sheet = created.json()
     version_id = sheet["versions"][0]["id"]
     assert api_client.get(f"/api/public/tasks/{sheet['activity_code']}").status_code == 404
+    unpublished_qr = api_client.get(
+        f"/api/staff/orgs/{fixture.org.slug}/task-sheets/{sheet['id']}/qr.svg"
+    )
+    assert unpublished_qr.status_code == 409
 
     published = api_client.post(
         f"/api/staff/orgs/{fixture.org.slug}/task-sheets/{sheet['id']}/publish",
@@ -64,6 +68,12 @@ def test_teacher_api_publish_and_anonymous_public_read(api_client, db_session):
         json={"version_id": version_id},
     )
     assert published.status_code == 200
+    qr = api_client.get(
+        f"/api/staff/orgs/{fixture.org.slug}/task-sheets/{sheet['id']}/qr.svg"
+    )
+    assert qr.status_code == 200
+    assert qr.headers["content-type"].startswith("image/svg+xml")
+    assert qr.text.startswith("<svg")
     public = api_client.get(f"/api/public/tasks/{sheet['activity_code']}")
     assert public.status_code == 200
     payload = public.json()
@@ -79,6 +89,10 @@ def test_teacher_api_publish_and_anonymous_public_read(api_client, db_session):
     )
     assert withdrawn.status_code == 200
     assert api_client.get(f"/api/public/tasks/{sheet['activity_code']}").status_code == 404
+    withdrawn_qr = api_client.get(
+        f"/api/staff/orgs/{fixture.org.slug}/task-sheets/{sheet['id']}/qr.svg"
+    )
+    assert withdrawn_qr.status_code == 409
 
 
 def test_editor_cannot_create_task_sheet(api_client, db_session):

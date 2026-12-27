@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+import os
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.platform.db import get_session
 from app.platform.dependencies import require_roles
-from app.platform.task_models import TaskSheetItem, TaskSheetVersion
+from app.platform.qr_codes import build_qr_svg
+from app.platform.task_models import TaskSheet, TaskSheetItem, TaskSheetVersion
 from app.platform.task_schemas import (
     PublicTaskOut,
     StaffTaskSheetOut,
@@ -35,10 +40,26 @@ from app.platform.task_service import (
 
 staff_router = APIRouter(prefix="/api/staff/orgs/{slug}", tags=["staff-tasks"])
 public_router = APIRouter(tags=["public-tasks"])
+PUBLIC_DIR = Path(__file__).resolve().parents[2] / "public"
 
 
 class TaskPublishInput(BaseModel):
     version_id: str | None = None
+
+
+@public_router.get("/task/{activity_code}", include_in_schema=False)
+def task_page(activity_code: str) -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "task.html")
+
+
+@public_router.get("/task.css", include_in_schema=False)
+def task_stylesheet() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "task.css", media_type="text/css")
+
+
+@public_router.get("/task.js", include_in_schema=False)
+def task_script() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "task.js", media_type="text/javascript")
 
 
 def _item_out(item: TaskSheetItem) -> TaskItemOut:
@@ -178,6 +199,34 @@ def withdraw_sheet(
     except Exception as exc:
         _raise_http(exc)
     return _sheet_out(db, sheet)
+
+
+@staff_router.get("/task-sheets/{sheet_id}/qr.svg")
+def task_sheet_qr_code(
+    sheet_id: str,
+    request: Request,
+    context=Depends(require_roles("teacher", "owner")),
+    db: Session = Depends(get_session),
+) -> Response:
+    sheet = db.query(TaskSheet).filter_by(
+        id=sheet_id, organization_id=context.organization.id
+    ).one_or_none()
+    if sheet is None:
+        raise HTTPException(status_code=404, detail="任务单不存在")
+    try:
+        get_public_task(db, sheet.activity_code)
+    except TaskNotFound as exc:
+        raise HTTPException(status_code=409, detail="任务单发布后才能生成二维码") from exc
+
+    base_url = os.getenv("PUBLIC_BASE_URL") or str(request.base_url)
+    target_url = f"{base_url.rstrip('/')}/task/{sheet.activity_code}"
+    headers = {
+        "Content-Disposition": f'attachment; filename="task-{sheet.activity_code}-qr.svg"',
+        "Cache-Control": "private, no-store",
+    }
+    return Response(
+        content=build_qr_svg(target_url), media_type="image/svg+xml", headers=headers
+    )
 
 
 @public_router.get("/api/public/tasks/{activity_code}", response_model=PublicTaskOut)

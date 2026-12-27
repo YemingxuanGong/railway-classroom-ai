@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>研学任务单 · 铁路小课堂</title>
+    <link rel="stylesheet" href="/task.css" />
+    <script src="/task.js" defer></script>
+  </head>
+  <body>
+    <main class="task-shell">
+      <header class="task-header">
+        <p class="eyebrow">铁路小课堂 · 研学任务</p>
+        <h1>研学任务单</h1>
+        <p id="task-meta"></p>
+      </header>
+
+      <p id="task-status" role="status">正在读取任务单…</p>
+
+      <article id="task-content" hidden>
+        <h2 id="task-title"></h2>
+        <p id="task-instructions"></p>
+        <p class="task-notice">
+          本页面仅提供任务单浏览，不提交答案，不记录个人成绩。
+        </p>
+        <ol id="task-items" class="task-items"></ol>
+        <p id="task-expiry" class="task-expiry"></p>
+      </article>
+    </main>
+  </body>
+</html>
