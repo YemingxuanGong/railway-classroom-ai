@@ -18,6 +18,7 @@ const createExhibitionForm = document.querySelector("#exhibition-create-form");
 const createZoneForm = document.querySelector("#zone-create-form");
 const createExhibitForm = document.querySelector("#create-exhibit-form");
 const createSourceForm = document.querySelector("#create-source-form");
+const TaskUI = window.TaskUI;
 const taskWorkspace = document.querySelector("#teacher-task-workspace");
 const taskSheetForm = document.querySelector("#task-sheet-form");
 const taskExhibitOptions = document.querySelector("#task-exhibit-options");
@@ -341,67 +342,101 @@ function renderTaskSheets(sheets) {
   }
   sheets.forEach((sheet) => {
     const latest = sheet.versions[sheet.versions.length - 1];
+    const taskMode = TaskUI.mode(sheet);
+    const modeLabel = {
+      active: "已发布",
+      draft: "草稿待发布",
+      expired: "已过期",
+      withdrawn: "已撤回",
+    }[taskMode] || "不可用";
     const item = addItem(
       taskSheetList,
       latest?.title || "未命名任务单",
-      `活动码：${sheet.activity_code} · 状态：${sheet.state}`,
+      `活动码：${sheet.activity_code} · 状态：${modeLabel}`,
     );
     const actions = document.createElement("div");
     actions.className = "task-actions";
-    if (sheet.active_version_id) {
-      const publicPath = `/task/${sheet.activity_code}`;
-      const preview = document.createElement("a");
-      preview.href = publicPath;
-      preview.target = "_blank";
-      preview.rel = "noopener";
-      preview.textContent = "预览/打印";
-
-      const copy = document.createElement("button");
-      copy.type = "button";
-      copy.textContent = "复制链接";
-      copy.addEventListener("click", async () => {
-        await navigator.clipboard.writeText(`${window.location.origin}${publicPath}`);
-        setStatus("任务单链接已复制");
-      });
-
-      const qr = document.createElement("a");
-      qr.href = `/api/staff/orgs/${currentOrg}/task-sheets/${sheet.id}/qr.svg`;
-      qr.target = "_blank";
-      qr.rel = "noopener";
-      qr.textContent = "下载任务二维码";
-
-      const withdraw = document.createElement("button");
-      withdraw.type = "button";
-      withdraw.textContent = "撤回任务单";
-      withdraw.addEventListener("click", async () => {
-        try {
-          await api(`/api/staff/orgs/${currentOrg}/task-sheets/${sheet.id}/withdraw`, "POST", {});
-          await refreshTaskWorkspace();
-          setStatus("任务单已撤回");
-        } catch (error) {
-          setStatus(error.message);
-        }
-      });
-      actions.append(preview, copy, qr, withdraw);
-    } else if (latest) {
-      const publish = document.createElement("button");
-      publish.type = "button";
-      publish.textContent = "发布任务单";
-      publish.addEventListener("click", async () => {
-        try {
-          await api(
-            `/api/staff/orgs/${currentOrg}/task-sheets/${sheet.id}/publish`,
-            "POST",
-            { version_id: latest.id },
-          );
-          await refreshTaskWorkspace();
-          setStatus("任务单已发布");
-        } catch (error) {
-          setStatus(error.message);
-        }
-      });
-      actions.append(publish);
-    }
+    const publicPath = `/task/${sheet.activity_code}`;
+    TaskUI.actionsFor(taskMode).forEach((action) => {
+      if (action === "preview") {
+        const preview = document.createElement("a");
+        preview.href = publicPath;
+        preview.target = "_blank";
+        preview.rel = "noopener";
+        preview.textContent = "预览/打印";
+        actions.append(preview);
+      } else if (action === "copy") {
+        const copy = document.createElement("button");
+        copy.type = "button";
+        copy.textContent = "复制链接";
+        copy.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(`${window.location.origin}${publicPath}`);
+            setStatus("任务单链接已复制");
+          } catch {
+            setStatus("复制失败，请打开预览页面后复制地址");
+          }
+        });
+        actions.append(copy);
+      } else if (action === "qr") {
+        const qr = document.createElement("a");
+        qr.href = `/api/staff/orgs/${currentOrg}/task-sheets/${sheet.id}/qr.svg`;
+        qr.target = "_blank";
+        qr.rel = "noopener";
+        qr.textContent = "下载任务二维码";
+        actions.append(qr);
+      } else if (action === "withdraw") {
+        const withdraw = document.createElement("button");
+        withdraw.type = "button";
+        withdraw.textContent = "撤回任务单";
+        withdraw.addEventListener("click", async () => {
+          try {
+            await api(`/api/staff/orgs/${currentOrg}/task-sheets/${sheet.id}/withdraw`, "POST", {});
+            await refreshTaskWorkspace();
+            setStatus("任务单已撤回");
+          } catch (error) {
+            setStatus(error.message);
+          }
+        });
+        actions.append(withdraw);
+      } else if (action === "publish") {
+        const publish = document.createElement("button");
+        publish.type = "button";
+        publish.textContent = "发布任务单";
+        publish.addEventListener("click", async () => {
+          try {
+            await api(
+              `/api/staff/orgs/${currentOrg}/task-sheets/${sheet.id}/publish`,
+              "POST",
+              { version_id: latest.id },
+            );
+            await refreshTaskWorkspace();
+            setStatus("任务单已发布");
+          } catch (error) {
+            setStatus(error.message);
+          }
+        });
+        actions.append(publish);
+      } else if (action === "revise") {
+        const revise = document.createElement("button");
+        revise.type = "button";
+        revise.textContent = "创建新修订";
+        revise.addEventListener("click", async () => {
+          try {
+            await api(
+              `/api/staff/orgs/${currentOrg}/task-sheets/${sheet.id}/revisions`,
+              "POST",
+              TaskUI.revisionPayload(sheet),
+            );
+            await refreshTaskWorkspace();
+            setStatus("新修订草稿已创建，可继续发布");
+          } catch (error) {
+            setStatus(error.message);
+          }
+        });
+        actions.append(revise);
+      }
+    });
     item.append(actions);
   });
 }
@@ -742,30 +777,30 @@ document.querySelector("#revise-button").addEventListener("click", () => {
 
 taskSheetForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const items = [];
-  taskExhibitOptions.querySelectorAll("[data-task-exhibit]:checked").forEach((checkbox) => {
-    const card = checkbox.closest(".task-exhibit-option");
-    const selectedQuestions = Array.from(
-      card.querySelectorAll(".task-question-checkbox:checked"),
-    ).map((question) => question.value);
-    items.push({
-      exhibit_id: checkbox.dataset.taskExhibit,
-      task_text: card.querySelector(".task-item-text").value.trim(),
-      selected_questions: selectedQuestions,
-    });
+  const exhibits = Array.from(taskExhibitOptions.querySelectorAll(".task-exhibit-option")).map((card) => {
+    const checkbox = card.querySelector("[data-task-exhibit]");
+    return {
+      id: checkbox.dataset.taskExhibit,
+      checked: checkbox.checked,
+      taskText: card.querySelector(".task-item-text").value,
+      questions: Array.from(card.querySelectorAll(".task-question-checkbox")).map((question) => ({
+        text: question.value,
+        checked: question.checked,
+      })),
+    };
   });
-  if (!items.length) {
+  const expiresValue = document.querySelector("#task-expires-at").value;
+  const payload = TaskUI.buildCreatePayload({
+    title: document.querySelector("#task-sheet-title").value,
+    instructions: document.querySelector("#task-sheet-instructions").value,
+    ageRange: document.querySelector("#task-age-range").value,
+    expiresAt: expiresValue ? new Date(expiresValue).toISOString() : null,
+    exhibits,
+  });
+  if (!payload.items.length) {
     setStatus("请至少选择一个已发布展项");
     return;
   }
-  const expiresValue = document.querySelector("#task-expires-at").value;
-  const payload = {
-    title: document.querySelector("#task-sheet-title").value.trim(),
-    instructions: document.querySelector("#task-sheet-instructions").value.trim(),
-    age_range: document.querySelector("#task-age-range").value.trim(),
-    expires_at: expiresValue ? new Date(expiresValue).toISOString() : null,
-    items,
-  };
   try {
     const sheet = await api(`/api/staff/orgs/${currentOrg}/task-sheets`, "POST", payload);
     taskSheetForm.reset();

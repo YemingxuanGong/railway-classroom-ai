@@ -48,6 +48,7 @@ class TaskSheetVersionOut(BaseModel):
     title: str
     instructions: str
     age_range: str
+    expires_at: str | None
     published_at: str | None
     items: list[TaskItemOut]
 

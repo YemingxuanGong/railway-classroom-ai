@@ -74,6 +74,11 @@ def task_script() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "task.js", media_type="text/javascript")
 
 
+@public_router.get("/task-ui.js", include_in_schema=False)
+def task_ui_script() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "task-ui.js", media_type="text/javascript")
+
+
 def _item_out(item: TaskSheetItem) -> TaskItemOut:
     return TaskItemOut(
         exhibit_id=item.exhibit_id,
@@ -99,6 +104,7 @@ def _version_out(db: Session, version: TaskSheetVersion) -> TaskSheetVersionOut:
         title=version.title,
         instructions=version.instructions,
         age_range=version.age_range,
+        expires_at=version.expires_at.isoformat() if version.expires_at else None,
         published_at=version.published_at.isoformat() if version.published_at else None,
         items=[_item_out(item) for item in items],
     )
