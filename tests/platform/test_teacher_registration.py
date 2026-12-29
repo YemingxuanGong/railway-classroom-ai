@@ -3,7 +3,7 @@ import pytest
 
 from app.main import app
 from app.platform.db import get_session
-from app.platform.models import AuditLog, Membership, User
+from app.platform.models import AuditLog, Membership, RegistrationAttempt, User
 from app.platform.security import hash_password, verify_password
 from tests.platform.factories import seed_org_roles
 
@@ -23,6 +23,7 @@ def api_client(db_session):
 def teacher_registration_settings(monkeypatch):
     monkeypatch.setenv("TEACHER_REGISTRATION_ENABLED", "true")
     monkeypatch.setenv("TEACHER_REGISTRATION_ORG_SLUG", "hunan-demo")
+    monkeypatch.setenv("TEACHER_REGISTRATION_INVITE_CODE", "school-code-2026")
 
 
 def _login(api_client, email, password="safe-password"):
@@ -45,6 +46,7 @@ def test_teacher_can_self_register_only_as_teacher_and_login(api_client, db_sess
     assert info.status_code == 200
     assert info.json() == {
         "enabled": True,
+        "invite_required": True,
         "org_slug": "hunan-demo",
         "org_name": fixture.org.name,
     }
@@ -53,6 +55,7 @@ def test_teacher_can_self_register_only_as_teacher_and_login(api_client, db_sess
         "/api/staff/auth/register",
         json={
             "email": "new-teacher@example.invalid",
+            "invite_code": "school-code-2026",
             "password": "teacher-password",
             "role": "owner",
         },
@@ -63,6 +66,7 @@ def test_teacher_can_self_register_only_as_teacher_and_login(api_client, db_sess
         "/api/staff/auth/register",
         json={
             "email": "New-Teacher@Example.Invalid",
+            "invite_code": "school-code-2026",
             "password": "teacher-password",
         },
     )
@@ -83,6 +87,12 @@ def test_teacher_can_self_register_only_as_teacher_and_login(api_client, db_sess
     ).one()
     assert audit.actor_id == user.id
     assert audit.metadata_json == {"role": "teacher"}
+    attempt = db_session.query(RegistrationAttempt).one()
+    assert attempt.succeeded is True
+    assert len(attempt.email_hash) == 64
+    assert len(attempt.client_hash) == 64
+    assert "new-teacher@example.invalid" not in attempt.email_hash
+    assert "school-code-2026" not in attempt.email_hash
 
     login = _login(api_client, "new-teacher@example.invalid", "teacher-password")
     assert login.json()["memberships"] == [
@@ -102,23 +112,39 @@ def test_registration_rejects_duplicate_invalid_email_and_weak_password(
 
     invalid_email = api_client.post(
         "/api/staff/auth/register",
-        json={"email": "not-an-email", "password": "teacher-password"},
+        json={
+            "email": "not-an-email",
+            "invite_code": "school-code-2026",
+            "password": "teacher-password",
+        },
     )
     assert invalid_email.status_code == 422
 
     weak_password = api_client.post(
         "/api/staff/auth/register",
-        json={"email": "teacher@example.invalid", "password": "short"},
+        json={
+            "email": "teacher@example.invalid",
+            "invite_code": "school-code-2026",
+            "password": "short",
+        },
     )
     assert weak_password.status_code == 422
 
     first = api_client.post(
         "/api/staff/auth/register",
-        json={"email": "teacher@example.invalid", "password": "teacher-password"},
+        json={
+            "email": "teacher@example.invalid",
+            "invite_code": "school-code-2026",
+            "password": "teacher-password",
+        },
     )
     duplicate = api_client.post(
         "/api/staff/auth/register",
-        json={"email": "TEACHER@example.invalid", "password": "another-password"},
+        json={
+            "email": "TEACHER@example.invalid",
+            "invite_code": "school-code-2026",
+            "password": "another-password",
+        },
     )
     assert first.status_code == 201
     assert duplicate.status_code == 409
@@ -137,7 +163,11 @@ def test_registration_can_be_disabled_or_reports_missing_organization(
     info = api_client.get("/api/staff/auth/registration-info")
     response = api_client.post(
         "/api/staff/auth/register",
-        json={"email": "teacher@example.invalid", "password": "teacher-password"},
+        json={
+            "email": "teacher@example.invalid",
+            "invite_code": "school-code-2026",
+            "password": "teacher-password",
+        },
     )
     assert info.json()["enabled"] is False
     assert response.status_code == 403
@@ -146,9 +176,73 @@ def test_registration_can_be_disabled_or_reports_missing_organization(
     monkeypatch.setenv("TEACHER_REGISTRATION_ORG_SLUG", "missing-org")
     missing = api_client.post(
         "/api/staff/auth/register",
-        json={"email": "teacher@example.invalid", "password": "teacher-password"},
+        json={
+            "email": "teacher@example.invalid",
+            "invite_code": "school-code-2026",
+            "password": "teacher-password",
+        },
     )
     assert missing.status_code == 503
+
+
+def test_registration_fails_closed_without_a_strong_invite_code(
+    api_client,
+    db_session,
+    monkeypatch,
+):
+    seed_org_roles(db_session, slug="hunan-demo")
+    payload = {
+        "email": "teacher@example.invalid",
+        "invite_code": "school-code-2026",
+        "password": "teacher-password",
+    }
+
+    monkeypatch.delenv("TEACHER_REGISTRATION_INVITE_CODE", raising=False)
+    assert api_client.get("/api/staff/auth/registration-info").json()["enabled"] is False
+    assert api_client.post("/api/staff/auth/register", json=payload).status_code == 503
+
+    monkeypatch.setenv("TEACHER_REGISTRATION_INVITE_CODE", "too-short")
+    assert api_client.get("/api/staff/auth/registration-info").json()["enabled"] is False
+    assert api_client.post("/api/staff/auth/register", json=payload).status_code == 503
+    assert db_session.query(User).filter_by(email="teacher@example.invalid").count() == 0
+
+
+def test_wrong_invite_code_is_rate_limited_and_never_stores_secrets(
+    api_client,
+    db_session,
+):
+    seed_org_roles(db_session, slug="hunan-demo")
+
+    for attempt in range(5):
+        response = api_client.post(
+            "/api/staff/auth/register",
+            json={
+                "email": "teacher@example.invalid",
+                "invite_code": f"wrong-code-{attempt:02d}",
+                "password": "teacher-password",
+            },
+        )
+        assert response.status_code == 403
+        assert response.json()["detail"] == "邀请码不正确"
+
+    throttled = api_client.post(
+        "/api/staff/auth/register",
+        json={
+            "email": "teacher@example.invalid",
+            "invite_code": "school-code-2026",
+            "password": "teacher-password",
+        },
+    )
+    assert throttled.status_code == 429
+    assert int(throttled.headers["retry-after"]) > 0
+    assert db_session.query(User).filter_by(email="teacher@example.invalid").count() == 0
+    attempts = db_session.query(RegistrationAttempt).all()
+    assert len(attempts) == 6
+    for row in attempts:
+        assert len(row.email_hash) == 64
+        assert len(row.client_hash) == 64
+        assert "teacher@example.invalid" not in row.email_hash
+        assert "school-code-2026" not in row.client_hash
 
 
 def _add_teacher(db_session, fixture, email="registered-teacher@example.invalid"):

@@ -24,6 +24,7 @@ from app.platform.models import (
     LoginAttempt,
     Membership,
     Organization,
+    RegistrationAttempt,
     SourceRecord,
     StaffSession,
     User,
@@ -73,7 +74,11 @@ SESSION_MAX_AGE_SECONDS = 8 * 60 * 60
 LOGIN_FAILURE_LIMIT = 5
 LOGIN_WINDOW_SECONDS = 15 * 60
 LOGIN_RETRY_AFTER_SECONDS = 15 * 60
+REGISTRATION_FAILURE_LIMIT = 5
+REGISTRATION_WINDOW_SECONDS = 15 * 60
+REGISTRATION_RETRY_AFTER_SECONDS = 15 * 60
 TEACHER_REGISTRATION_ORG_DEFAULT = "hunan-demo"
+TEACHER_REGISTRATION_INVITE_MIN_LENGTH = 12
 _EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _DUMMY_PASSWORD_HASH = hash_password("railway-classroom-invalid-password")
 
@@ -209,6 +214,48 @@ def _teacher_registration_organization(db: Session) -> Organization | None:
     return db.query(Organization).filter(Organization.slug == slug).one_or_none()
 
 
+def _teacher_registration_invite_code() -> str | None:
+    """返回配置的邀请码；未配置或过短时保持注册关闭。"""
+
+    code = os.getenv("TEACHER_REGISTRATION_INVITE_CODE", "").strip()
+    if len(code) < TEACHER_REGISTRATION_INVITE_MIN_LENGTH:
+        return None
+    return code
+
+
+def _registration_is_throttled(db: Session, email_hash: str, client_hash: str) -> bool:
+    cutoff = utcnow() - timedelta(seconds=REGISTRATION_WINDOW_SECONDS)
+    failures = (
+        db.query(RegistrationAttempt)
+        .filter(
+            or_(
+                RegistrationAttempt.email_hash == email_hash,
+                RegistrationAttempt.client_hash == client_hash,
+            ),
+            RegistrationAttempt.succeeded.is_(False),
+            RegistrationAttempt.created_at >= cutoff,
+        )
+        .count()
+    )
+    return failures >= REGISTRATION_FAILURE_LIMIT
+
+
+def _record_registration_attempt(
+    db: Session,
+    email_hash: str,
+    client_hash: str,
+    succeeded: bool,
+) -> None:
+    db.add(
+        RegistrationAttempt(
+            email_hash=email_hash,
+            client_hash=client_hash,
+            succeeded=succeeded,
+        )
+    )
+    db.flush()
+
+
 @router.get("/auth/registration-info", response_model=TeacherRegistrationInfo)
 def teacher_registration_info(
     db: Session = Depends(get_session),
@@ -218,10 +265,12 @@ def teacher_registration_info(
     if not _teacher_registration_enabled():
         return TeacherRegistrationInfo(enabled=False)
     organization = _teacher_registration_organization(db)
-    if organization is None:
+    invite_code = _teacher_registration_invite_code()
+    if organization is None or invite_code is None:
         return TeacherRegistrationInfo(enabled=False)
     return TeacherRegistrationInfo(
         enabled=True,
+        invite_required=True,
         org_slug=organization.slug,
         org_name=organization.name,
     )
@@ -234,6 +283,7 @@ def teacher_registration_info(
 )
 def register_teacher(
     payload: StaffRegisterRequest,
+    request: Request,
     db: Session = Depends(get_session),
 ) -> StaffRegisterResponse:
     """教师自助注册；新账号固定为 teacher，不能通过请求提升权限。"""
@@ -249,6 +299,12 @@ def register_teacher(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="教师注册所属机构尚未配置",
         )
+    expected_invite_code = _teacher_registration_invite_code()
+    if expected_invite_code is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="教师注册尚未配置有效的邀请码",
+        )
 
     normalized_email = payload.email.strip().lower()
     if not _EMAIL_PATTERN.fullmatch(normalized_email):
@@ -256,6 +312,27 @@ def register_teacher(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="请输入有效的邮箱地址",
         )
+    email_hash = _identity_hash(normalized_email)
+    client_hash = _client_identity(request)
+    if _registration_is_throttled(db, email_hash, client_hash):
+        _record_registration_attempt(db, email_hash, client_hash, succeeded=False)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="尝试次数过多，请稍后再试",
+            headers={"Retry-After": str(REGISTRATION_RETRY_AFTER_SECONDS)},
+        )
+
+    supplied_hash = _identity_hash(payload.invite_code.strip())
+    expected_hash = _identity_hash(expected_invite_code)
+    if not hmac.compare_digest(supplied_hash, expected_hash):
+        _record_registration_attempt(db, email_hash, client_hash, succeeded=False)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="邀请码不正确",
+        )
+
     existing = (
         db.query(User)
         .filter(func.lower(User.email) == normalized_email)
@@ -293,6 +370,7 @@ def register_teacher(
                 metadata_json={"role": "teacher"},
             )
         )
+        _record_registration_attempt(db, email_hash, client_hash, succeeded=True)
         db.commit()
     except IntegrityError as exc:
         db.rollback()

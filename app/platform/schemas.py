@@ -35,12 +35,17 @@ class StaffRegisterRequest(BaseModel):
 
     email: StaffEmail
     password: StaffRegistrationPassword
+    invite_code: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=128),
+    ]
 
 
 class TeacherRegistrationInfo(BaseModel):
     """公开注册页可见的机构与开关信息。"""
 
     enabled: bool
+    invite_required: bool = True
     org_slug: str | None = None
     org_name: str | None = None
 

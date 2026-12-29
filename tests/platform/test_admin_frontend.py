@@ -128,10 +128,12 @@ def test_teacher_registration_page_and_assets_are_public():
     assert stylesheet.status_code == 200
     assert 'id="teacher-register-form"' in page.text
     assert 'id="register-email"' in page.text
+    assert 'id="register-invite-code"' in page.text
     assert 'id="register-password-confirm"' in page.text
     assert 'minlength="10"' in page.text
     assert "/api/staff/auth/registration-info" in script.text
     assert "/api/staff/auth/register" in script.text
+    assert "invite_code: inviteCodeInput.value" in script.text
     assert "role" not in script.text.split("body: JSON.stringify", 1)[1].split("}),", 1)[0]
     assert "LLM_API_KEY" not in script.text
 

@@ -26,3 +26,5 @@ services:
         value: "true"
       - key: TEACHER_REGISTRATION_ORG_SLUG
         value: hunan-demo
+      - key: TEACHER_REGISTRATION_INVITE_CODE
+        sync: false

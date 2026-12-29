@@ -1,5 +1,6 @@
 const form = document.querySelector("#teacher-register-form");
 const emailInput = document.querySelector("#register-email");
+const inviteCodeInput = document.querySelector("#register-invite-code");
 const passwordInput = document.querySelector("#register-password");
 const confirmInput = document.querySelector("#register-password-confirm");
 const submitButton = document.querySelector("#register-submit");
@@ -37,7 +38,7 @@ async function loadRegistrationInfo() {
       setStatus("请联系机构负责人创建账号或稍后再试。", "error");
       return;
     }
-    organizationLine.textContent = `注册后将加入：${info.org_name}`;
+    organizationLine.textContent = `注册后加入：${info.org_name} · 需要学校邀请码`;
   } catch (error) {
     organizationLine.textContent = "无法读取注册配置";
     submitButton.disabled = true;
@@ -61,6 +62,7 @@ form.addEventListener("submit", async (event) => {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
         email: emailInput.value,
+        invite_code: inviteCodeInput.value,
         password: passwordInput.value,
       }),
     });

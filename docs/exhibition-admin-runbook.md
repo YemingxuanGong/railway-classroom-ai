@@ -70,12 +70,14 @@ python -m app.platform.cli assign-role --email reviewer@example.invalid --org hu
 
 ## 2.1 教师自助注册与机构内分权
 
-- 公开注册页为 `/register`，登录页和注册页均提供互相跳转入口。教师使用邮箱和至少 10 个字符的密码注册。
+- 公开注册页为 `/register`，登录页和注册页均提供互相跳转入口。教师使用邮箱、学校邀请码和至少 10 个字符的密码注册。
 - 新注册账号固定进入 `TEACHER_REGISTRATION_ORG_SLUG` 指定的机构，服务端固定授予 `teacher` 角色；客户端提交 `owner`、`editor` 或 `reviewer` 会被拒绝。
-- `TEACHER_REGISTRATION_ENABLED=true` 时开放注册，设为 `false` 时注册页和注册接口都会停止开放。生产环境可以将该变量设为 `false`，临时关闭公开注册。
+- `TEACHER_REGISTRATION_ENABLED=true` 且 `TEACHER_REGISTRATION_INVITE_CODE` 至少为 12 个字符时开放注册；任一条件不满足时注册入口自动关闭。邀请码只保存在 Render 密钥管理或本地 `.env`，不能写入仓库、前端脚本或公开材料。
+- 可使用 `python -c "import secrets; print(secrets.token_urlsafe(18))"` 生成邀请码。更换邀请码并重新部署后，旧邀请码立即失效。
+- 同一邮箱或客户端在 15 分钟内累计 5 次邀请码错误后会被限流 15 分钟。系统只保存邮箱和客户端的 SHA-256 哈希，不保存尝试输入的邀请码或密码。
 - 机构负责人登录 `/admin` 后，在“成员与分权”中查看本机构成员，并将普通成员调整为 `teacher`、`editor` 或 `reviewer`。负责人角色仍只能通过平台管理命令调整。
 - 角色调整立即生效并写入审计日志。`editor` 提交的内容必须由另一名 `reviewer` 或 `owner` 审核，系统仍禁止提交者批准自己的版本。
-- 当前公开注册没有邮箱验证码或学校邀请码。若面向真实学校长期开放，应在正式运营前接入邮箱验证或机构邀请码，防止批量注册；新账号的初始权限仅限任务单与匿名统计。
+- 当前已增加学校邀请码和失败限流，但尚未接入邮箱验证码或密码找回。面向真实学校长期开放时，应继续接入邮箱验证和找回流程；新账号的初始权限仅限任务单与匿名统计。
 
 ## 3. 打开工作区
 

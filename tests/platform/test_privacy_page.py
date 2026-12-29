@@ -24,6 +24,7 @@ def test_privacy_page_covers_anonymous_data_model_retention_and_model_terms() ->
         "聚合统计",
         "教师自助注册时主动提交邮箱和密码",
         "不可逆哈希",
+        "不保存尝试输入的邀请码、密码或原始 IP",
         "24 小时",
         "90 天",
         "Cookie",
