@@ -24,6 +24,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.Locale;
@@ -38,7 +39,7 @@ public final class MainActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
-    private LinearLayout homeScreen;
+    private ScrollView homeScreen;
     private LinearLayout webScreen;
     private FrameLayout webContainer;
     private LinearLayout loadingOverlay;

@@ -34,4 +34,4 @@ $env:ANDROID_HOME = "Android SDK 路径"
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-当前 `1.0.1` 演示包使用 Android Debug 签名，可以直接安装测试。正式应用商店发布前，应创建并妥善保存自己的发布密钥，再生成签名的 AAB/APK。
+当前 `1.0.2` 演示包使用 Android Debug 签名，可以直接安装测试。正式应用商店发布前，应创建并妥善保存自己的发布密钥，再生成签名的 AAB/APK。
