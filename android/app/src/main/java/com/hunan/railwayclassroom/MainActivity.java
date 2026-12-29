@@ -1,7 +1,6 @@
 package com.hunan.railwayclassroom;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
@@ -22,6 +21,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -40,6 +40,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout homeScreen;
     private LinearLayout webScreen;
+    private FrameLayout webContainer;
     private LinearLayout loadingOverlay;
     private WebView webView;
     private TextView pageTitle;
@@ -51,6 +52,7 @@ public final class MainActivity extends Activity {
     private String currentUrl = "";
     private boolean pageLoading;
     private boolean mainFrameFailed;
+    private boolean browserFallbackMode;
 
     private final Runnable wakeHintRunnable = () -> {
         if (pageLoading) {
@@ -72,15 +74,13 @@ public final class MainActivity extends Activity {
 
         homeScreen = findViewById(R.id.home_screen);
         webScreen = findViewById(R.id.web_screen);
+        webContainer = findViewById(R.id.web_container);
         loadingOverlay = findViewById(R.id.loading_overlay);
-        webView = findViewById(R.id.railway_webview);
         pageTitle = findViewById(R.id.native_page_title);
         loadingTitle = findViewById(R.id.loading_title);
         loadingNote = findViewById(R.id.loading_note);
         loadingProgress = findViewById(R.id.loading_progress);
         retryButton = findViewById(R.id.retry_button);
-
-        configureWebView();
 
         findViewById(R.id.open_student_button).setOnClickListener(
                 view -> openUrl(PUBLIC_URL, getString(R.string.page_student)));
@@ -92,8 +92,27 @@ public final class MainActivity extends Activity {
         showNativeSplash();
     }
 
-    private void configureWebView() {
-        WebSettings settings = webView.getSettings();
+    private boolean ensureWebView() {
+        if (webView != null) {
+            return true;
+        }
+        try {
+            WebView candidate = new WebView(this);
+            configureWebView(candidate);
+            candidate.setLayoutParams(new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
+            webContainer.addView(candidate);
+            webView = candidate;
+            return true;
+        } catch (Throwable error) {
+            webView = null;
+            return false;
+        }
+    }
+
+    private void configureWebView(WebView target) {
+        WebSettings settings = target.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
@@ -109,11 +128,11 @@ public final class MainActivity extends Activity {
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
-        cookieManager.setAcceptThirdPartyCookies(webView, false);
+        cookieManager.setAcceptThirdPartyCookies(target, false);
 
-        webView.setBackgroundColor(getColor(R.color.cream));
-        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        webView.setWebViewClient(new RailwayWebViewClient());
+        target.setBackgroundColor(getColor(R.color.cream));
+        target.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        target.setWebViewClient(new RailwayWebViewClient());
     }
 
     private void showNativeSplash() {
@@ -125,6 +144,7 @@ public final class MainActivity extends Activity {
         loadingNote.setText(R.string.home_intro);
         loadingProgress.setVisibility(View.GONE);
         retryButton.setVisibility(View.GONE);
+        browserFallbackMode = false;
 
         handler.postDelayed(() -> loadingOverlay.animate()
                 .alpha(0f)
@@ -146,6 +166,10 @@ public final class MainActivity extends Activity {
             showLoadError(getString(R.string.offline_title), getString(R.string.offline_note));
             return;
         }
+        if (!ensureWebView()) {
+            showBrowserFallback();
+            return;
+        }
         loadCurrentUrl();
     }
 
@@ -153,14 +177,20 @@ public final class MainActivity extends Activity {
         if (currentUrl.isEmpty()) {
             return;
         }
+        if (!ensureWebView()) {
+            showBrowserFallback();
+            return;
+        }
         mainFrameFailed = false;
         pageLoading = true;
+        browserFallbackMode = false;
         loadingOverlay.animate().cancel();
         loadingOverlay.setAlpha(1f);
         loadingOverlay.setVisibility(View.VISIBLE);
         loadingTitle.setText(R.string.loading_wakeup);
         loadingNote.setText(R.string.loading_note);
         loadingProgress.setVisibility(View.VISIBLE);
+        retryButton.setText(R.string.retry);
         retryButton.setVisibility(View.VISIBLE);
         retryButton.setEnabled(true);
 
@@ -173,6 +203,11 @@ public final class MainActivity extends Activity {
 
     private void retryCurrentPage() {
         retryButton.setEnabled(false);
+        if (browserFallbackMode) {
+            openExternal(Uri.parse(currentUrl));
+            retryButton.setEnabled(true);
+            return;
+        }
         if (!hasNetwork()) {
             showLoadError(getString(R.string.offline_title), getString(R.string.offline_note));
             retryButton.setEnabled(true);
@@ -183,6 +218,7 @@ public final class MainActivity extends Activity {
 
     private void showLoadError(String title, String note) {
         pageLoading = false;
+        browserFallbackMode = false;
         clearLoadingCallbacks();
         loadingOverlay.animate().cancel();
         loadingOverlay.setAlpha(1f);
@@ -190,8 +226,28 @@ public final class MainActivity extends Activity {
         loadingTitle.setText(title);
         loadingNote.setText(note);
         loadingProgress.setVisibility(View.GONE);
+        retryButton.setText(R.string.retry);
         retryButton.setVisibility(View.VISIBLE);
         retryButton.setEnabled(true);
+    }
+
+    private void showBrowserFallback() {
+        pageLoading = false;
+        browserFallbackMode = true;
+        clearLoadingCallbacks();
+        loadingOverlay.animate().cancel();
+        loadingOverlay.setAlpha(1f);
+        loadingOverlay.setVisibility(View.VISIBLE);
+        loadingTitle.setText(R.string.webview_fallback_title);
+        loadingProgress.setVisibility(View.GONE);
+        retryButton.setText(R.string.open_in_browser);
+        retryButton.setVisibility(View.VISIBLE);
+        retryButton.setEnabled(true);
+
+        boolean opened = openExternal(Uri.parse(currentUrl));
+        loadingNote.setText(opened
+                ? R.string.webview_fallback_note
+                : R.string.webview_no_browser_note);
     }
 
     private void hideLoadingOverlay() {
@@ -236,11 +292,12 @@ public final class MainActivity extends Activity {
         return "https".equalsIgnoreCase(scheme) && HOST.equals(normalizeHost(uri));
     }
 
-    private void openExternal(Uri uri) {
+    private boolean openExternal(Uri uri) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, uri));
-        } catch (ActivityNotFoundException ignored) {
-            // No browser is available; keep the current page open.
+            return true;
+        } catch (RuntimeException ignored) {
+            return false;
         }
     }
 
@@ -251,7 +308,9 @@ public final class MainActivity extends Activity {
                 + "if(a&&a.href){e.preventDefault();window.location.href=a.href;}"
                 + "},true);"
                 + "})();";
-        webView.evaluateJavascript(script, null);
+        if (webView != null) {
+            webView.evaluateJavascript(script, null);
+        }
     }
 
     private void handleBack() {
@@ -259,12 +318,15 @@ public final class MainActivity extends Activity {
             finish();
             return;
         }
-        if (webView.canGoBack()) {
+        if (webView != null && webView.canGoBack()) {
             webView.goBack();
             return;
         }
         pageLoading = false;
-        webView.stopLoading();
+        browserFallbackMode = false;
+        if (webView != null) {
+            webView.stopLoading();
+        }
         clearLoadingCallbacks();
         loadingOverlay.setVisibility(View.GONE);
         webScreen.setVisibility(View.GONE);

@@ -12,6 +12,7 @@
 - 教师登录、注册与内容管理统一进入 `/admin`。
 - Render 冷启动提示：首次连接时显示服务唤醒说明，18 秒后更新等待提示，120 秒后提供重新加载建议。
 - 网络错误、HTTP 错误和证书错误时显示可重试页面。
+- WebView 在点击入口后按需创建；腾讯应用宝 Androws 等缺少系统 WebView 的兼容容器不会在启动阶段崩溃，会改为调用可用浏览器。
 - HTTPS 固定为线上域名；其他外部链接交给系统浏览器。
 - 仅申请 `INTERNET` 和 `ACCESS_NETWORK_STATE` 权限，不读取通讯录、位置、相机或存储。
 - 不包含模型密钥、教师邀请码或 Render 密钥。
@@ -33,4 +34,4 @@ $env:ANDROID_HOME = "Android SDK 路径"
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-当前演示包使用 Android Debug 签名，可以直接安装测试。正式应用商店发布前，应创建并妥善保存自己的发布密钥，再生成签名的 AAB/APK。
+当前 `1.0.1` 演示包使用 Android Debug 签名，可以直接安装测试。正式应用商店发布前，应创建并妥善保存自己的发布密钥，再生成签名的 AAB/APK。

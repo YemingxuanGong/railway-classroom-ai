@@ -14,6 +14,10 @@
     <string name="loading_waiting">服务仍在启动，请继续等待…</string>
     <string name="loading_timeout">服务响应时间较长，可以重新加载。</string>
     <string name="retry">重新加载</string>
+    <string name="open_in_browser">用浏览器打开</string>
+    <string name="webview_fallback_title">当前运行环境缺少网页组件</string>
+    <string name="webview_fallback_note">已尝试调用系统浏览器。这个兼容容器不支持 Android WebView，建议在实体安卓手机上安装本应用。</string>
+    <string name="webview_no_browser_note">当前环境缺少 Android WebView，也没有可用浏览器。请在实体安卓手机或带浏览器的系统中打开。</string>
     <string name="offline_title">当前网络不可用</string>
     <string name="offline_note">请检查网络连接后重试。</string>
     <string name="load_error_title">暂时无法连接到服务</string>
