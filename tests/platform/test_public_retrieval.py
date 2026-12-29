@@ -5,7 +5,7 @@ from app.platform.public_qa import VisitorQuestion, plan_evidence
 from tests.platform.factories import add_valid_source, seed_org_roles
 
 
-def _publish_body(db, fixture, body, slug="gauge"):
+def _publish_body(db, fixture, body, slug="gauge", mode_bodies=None):
     exhibit = Exhibit(
         organization_id=fixture.org.id,
         zone_id=fixture.zone.id,
@@ -16,7 +16,11 @@ def _publish_body(db, fixture, body, slug="gauge"):
     db.flush()
     source = add_valid_source(db, fixture.org.id)
     modes = {
-        mode: {"title": f"{slug} {mode}", "body": body, "suggested_questions": []}
+        mode: {
+            "title": f"{slug} {mode}",
+            "body": (mode_bodies or {}).get(mode, body),
+            "suggested_questions": [],
+        }
         for mode in ("public", "student", "advanced", "teacher")
     }
     version = ContentVersion(
@@ -63,6 +67,32 @@ def test_other_published_exhibit_is_used_only_as_collection_fallback(db_session)
     assert plan.scope == "collection"
     assert plan.evidence
     assert "safety" in plan.evidence[0].passage.title
+
+
+def test_same_exhibit_other_mode_wins_before_other_exhibit_fallback(db_session):
+    fixture = seed_org_roles(db_session)
+    current, _, _ = _publish_body(
+        db_session,
+        fixture,
+        "机车把电能转换为牵引动力。",
+        "locomotive",
+        mode_bodies={
+            "student": "受电弓安装在电力机车车顶，从接触网取得电流。",
+        },
+    )
+    _publish_body(
+        db_session,
+        fixture,
+        "受电弓安装在轨道车辆车顶并连接接触网。",
+        "pantograph",
+    )
+
+    plan = plan_evidence(db_session, _question("locomotive", "受电弓装在哪里？"))
+
+    assert plan.scope == "exhibit"
+    assert plan.evidence
+    assert plan.evidence[0].passage.document_id == current.id
+    assert "student" in plan.evidence[0].passage.id
 
 
 def test_draft_and_withdrawn_exhibits_never_enter_collection_fallback(db_session):

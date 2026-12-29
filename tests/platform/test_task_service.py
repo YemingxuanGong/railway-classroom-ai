@@ -41,7 +41,7 @@ def task_payload(fixture, title="电力机车观察任务"):
             TaskItemInput(
                 exhibit_id=fixture.exhibit.id,
                 task_text="电力机车通过什么装置引入电能？",
-                selected_questions=["这是什么？"],
+                selected_questions=["讲解正文是什么？"],
             )
         ],
     )
@@ -69,7 +69,7 @@ def test_teacher_creates_publishes_and_public_reads_fixed_snapshot(db_session):
     assert published.state == "published"
     assert view.version.id == published.id
     assert view.items[0].content_version_id == fixture.exhibit.published_version_id
-    assert view.items[0].suggested_questions_json == ["这是什么？"]
+    assert view.items[0].suggested_questions_json == ["讲解正文是什么？"]
 
 
 def test_task_rejects_selected_question_not_in_published_version(db_session):

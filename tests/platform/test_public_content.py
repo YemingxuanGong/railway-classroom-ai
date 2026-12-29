@@ -30,7 +30,7 @@ def publish_with_bodies(db, fixture, bodies):
         mode: {
             "title": f"{mode} title",
             "body": bodies.get(mode, f"{mode} body"),
-            "suggested_questions": [f"{mode} problem"],
+            "suggested_questions": [],
         }
         for mode in MODES
     }

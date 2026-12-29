@@ -46,7 +46,7 @@ def task_body(fixture):
             {
                 "exhibit_id": fixture.exhibit.id,
                 "task_text": "电力机车通过什么装置引入电能？",
-                "selected_questions": ["这是什么？"],
+                "selected_questions": ["讲解正文是什么？"],
             }
         ],
     }

@@ -366,3 +366,28 @@ def test_no_evidence_returns_insufficient_without_model(db_session, monkeypatch)
     usage = db_session.query(UsageCounter).one()
     assert usage.retrieval_calls == 1
     assert usage.no_result_count == 1
+    assert usage.evidence_miss_count == 1
+    assert usage.model_no_result_count == 0
+
+
+def test_model_insufficient_evidence_is_counted_separately(db_session, monkeypatch):
+    organization = _organization(db_session)
+    monkeypatch.setattr(
+        "app.platform.public_qa.plan_evidence",
+        lambda _db, question: _plan(organization_id=organization.id),
+    )
+    model = FakeModel('{"can_answer":false}')
+
+    result = answer_public_question(
+        db_session,
+        VisitorQuestion("demo", "pantograph", "public", "这个展项为什么这样设计？"),
+        model,
+    )
+
+    assert result.status == "insufficient_evidence"
+    usage = db_session.query(UsageCounter).one()
+    assert usage.retrieval_calls == 1
+    assert usage.ai_calls == 1
+    assert usage.no_result_count == 1
+    assert usage.evidence_miss_count == 0
+    assert usage.model_no_result_count == 1

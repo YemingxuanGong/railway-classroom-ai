@@ -18,6 +18,72 @@ from app.corpus import Passage
 # jieba 第一次初始化时会向终端输出字典加载日志，这里只保留错误信息。
 jieba.setLogLevel(logging.ERROR)
 
+# 铁路专业词经常被通用分词器拆成两个单字或错边界。提前加入词表，
+# 既保留术语整体，也让检索覆盖率和 BM25 评分使用稳定的领域词。
+RAILWAY_DOMAIN_TERMS = (
+    "道砟",
+    "受电弓",
+    "制动盘",
+    "空气弹簧",
+    "转向架",
+    "接触网",
+    "无缝线路",
+    "轨枕",
+    "钢轨",
+    "扣件",
+    "信号机",
+    "联锁",
+    "动车组",
+    "内燃机车",
+    "电力机车",
+    "蒸汽机车",
+    "牵引传动",
+    "牵引电机",
+    "牵引变压器",
+    "牵引供电",
+    "牵引力",
+    "制动力",
+    "制动系统",
+    "电制动",
+    "空气制动",
+    "再生制动",
+    "走行部",
+    "轴温传感器",
+    "弓网关系",
+    "蛇行运动",
+    "抗蛇行减振器",
+    "自动闭塞",
+    "电气化铁路",
+    "道岔",
+    "冲突进路",
+    "进路",
+    "闭塞",
+    "列控系统",
+    "绿色动力",
+    "氢能源",
+    "氢燃料电池",
+    "储能装置",
+    "全寿命周期",
+    "制造质量",
+    "装配质量",
+    "装配扭矩",
+    "批次追溯",
+    "逐件检查",
+)
+for _railway_term in RAILWAY_DOMAIN_TERMS:
+    jieba.add_word(_railway_term, freq=500_000, tag="nz")
+
+# 只补充含义稳定的常见同义说法；原始词仍然保留，避免改变用户问题。
+RAILWAY_TERM_ALIASES = {
+    "火车头": "机车",
+    "刹车": "制动",
+    "高铁": "高速铁路",
+    "铁轨": "钢轨",
+    "枕木": "轨枕",
+    "石子": "道砟",
+    "取流": "受电",
+}
+
 TEXT_SEGMENT_PATTERN = re.compile(r"[\u4e00-\u9fffA-Za-z0-9]+")
 OUT_OF_SCOPE_PATTERN = re.compile(
     r"余票|票价|实时(?:位置|客流|运行|状态|信息)|现在.*(?:位置|客流|晚点)|"
@@ -42,6 +108,12 @@ STOP_WORDS = frozenset(
         "哪儿",
         "多少",
         "是否",
+        "是不是",
+        "能不能",
+        "有没有",
+        "可不可以",
+        "会不会",
+        "要不要",
         "可以",
         "能否",
         "请",
@@ -107,6 +179,9 @@ def tokenize(text: str) -> list[str]:
             if len(cleaned) == 1 and not cleaned.isdigit():
                 continue
             tokens.append(cleaned)
+        for alias, canonical in RAILWAY_TERM_ALIASES.items():
+            if alias in segment and canonical not in tokens:
+                tokens.append(canonical)
     return tokens
 
 

@@ -239,7 +239,7 @@ def test_owner_can_create_draft_and_editor_can_update(api_client, db_session):
         headers={"X-CSRF-Token": editor_csrf},
         json={
             "body_json": {
-                "public": {"title": "新展项", "body": "这是公开讲解正文", "suggested_questions": ["这是什么？"]},
+                "public": {"title": "新展项", "body": "这是公开讲解正文", "suggested_questions": []},
                 "student": {"title": "新展项", "body": "学生正文", "suggested_questions": []},
                 "advanced": {"title": "新展项", "body": "深入正文", "suggested_questions": []},
                 "teacher": {"title": "新展项", "body": "教师正文", "suggested_questions": []},
@@ -404,7 +404,7 @@ def test_exhibit_and_source_creation_write_audit_records(api_client, db_session)
 
 def _valid_four_mode_body(title: str, text: str) -> dict:
     return {
-        mode: {"title": title, "body": f"{text}-{mode}", "suggested_questions": ["这是什么？"]}
+        mode: {"title": title, "body": f"{text}-{mode}", "suggested_questions": []}
         for mode in ("public", "student", "advanced", "teacher")
     }
 
@@ -777,7 +777,7 @@ def test_full_api_publish_workflow_with_bound_sources(api_client, db_session):
         headers={"X-CSRF-Token": editor_csrf},
         json={
             "body_json": {
-                "public": {"title": "完整发布", "body": "公开正文", "suggested_questions": ["这是什么？"]},
+                "public": {"title": "完整发布", "body": "公开正文", "suggested_questions": []},
                 "student": {"title": "完整发布", "body": "学生正文", "suggested_questions": []},
                 "advanced": {"title": "完整发布", "body": "深入正文", "suggested_questions": []},
                 "teacher": {"title": "完整发布", "body": "教师正文", "suggested_questions": []},

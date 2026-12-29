@@ -124,6 +124,8 @@ class UsageCounter(Base):
     ai_quota_used: Mapped[int] = mapped_column(Integer, default=0)
     retrieval_calls: Mapped[int] = mapped_column(Integer, default=0)
     no_result_count: Mapped[int] = mapped_column(Integer, default=0)
+    evidence_miss_count: Mapped[int] = mapped_column(Integer, default=0)
+    model_no_result_count: Mapped[int] = mapped_column(Integer, default=0)
     feedback_count: Mapped[int] = mapped_column(Integer, default=0)
 
 

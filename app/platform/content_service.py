@@ -8,6 +8,12 @@ from urllib.parse import urlparse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.corpus import Passage
+from app.platform.public_qa import (
+    DIRECT_MIN_COVERAGE,
+    MODE_FALLBACK_ORDER,
+    _search,
+)
 from app.platform.models import (
     AuditLog,
     ConflictGroup,
@@ -19,6 +25,7 @@ from app.platform.models import (
     Zone,
     utcnow,
 )
+from app.retrieval import SearchResult
 
 
 class ResourceNotFound(ValueError):
@@ -49,6 +56,72 @@ def _validate_body_not_empty(version: ContentVersion) -> None:
     )
     if not has_body:
         raise InvalidTransition("至少一个讲解模式需要非空正文")
+
+
+def _evidence_for_body_mode(
+    version: ContentVersion,
+    mode: str,
+) -> list[SearchResult]:
+    """为草稿的单个模式构造与公开检索一致的最小证据片段。"""
+
+    body_json = version.body_json or {}
+    selected = body_json.get(mode) or {}
+    body = str(selected.get("body") or "").strip()
+    if not body:
+        return []
+    title = str(selected.get("title") or "推荐问题验证").strip()
+    return [
+        SearchResult(
+            passage=Passage(
+                id=f"draft:{version.id}:{mode}",
+                document_id=version.exhibit_id,
+                document_title=title,
+                title=title,
+                category="展项讲解",
+                text=body,
+                source_ids=tuple(source.id for source in version.sources),
+            ),
+            score=1.0,
+            matched_terms=(),
+        )
+    ]
+
+
+def validate_suggested_questions(version: ContentVersion) -> None:
+    """确保可点击的推荐问题能由同一展项当前模式或其他模式命中。"""
+
+    modes = ("public", "student", "advanced", "teacher")
+    failures: list[str] = []
+    for mode in modes:
+        mode_content = (version.body_json or {}).get(mode) or {}
+        questions = mode_content.get("suggested_questions") or []
+        if not questions:
+            continue
+        candidate_modes = (mode, *MODE_FALLBACK_ORDER[mode])
+        evidence_by_mode = {
+            candidate_mode: _evidence_for_body_mode(version, candidate_mode)
+            for candidate_mode in candidate_modes
+        }
+        for question in questions:
+            matched = False
+            for candidate_mode in candidate_modes:
+                if _search(
+                    evidence_by_mode[candidate_mode],
+                    question,
+                    min_coverage=DIRECT_MIN_COVERAGE,
+                ):
+                    matched = True
+                    break
+            if not matched:
+                failures.append(f"{mode}：{question}")
+
+    if failures:
+        preview = "；".join(failures[:3])
+        suffix = f"等 {len(failures)} 个问题" if len(failures) > 3 else ""
+        raise ValueError(
+            "以下推荐问题无法从本展项的已填写正文中检索到证据，请修改问题或补充正文后再提交审核："
+            f"{preview}{suffix}"
+        )
 
 
 def get_version_for_org(db: Session, organization_id: str, version_id: str) -> ContentVersion:
@@ -320,6 +393,7 @@ def submit_for_review(
     if version.state != "draft":
         raise InvalidTransition("只有草稿可以提交审核")
     _validate_body_not_empty(version)
+    validate_suggested_questions(version)
     version.state = "pending_review"
     version.submitted_by = actor_id
     version.submitted_at = utcnow()

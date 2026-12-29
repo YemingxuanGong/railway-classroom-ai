@@ -34,7 +34,7 @@ def _four_mode_body(prefix: str) -> dict:
         mode: {
             "title": f"{prefix}-{mode}",
             "body": f"{prefix}-{mode}-正文",
-            "suggested_questions": ["这是什么？"],
+            "suggested_questions": [],
         }
         for mode in ("public", "student", "advanced", "teacher")
     }

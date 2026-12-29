@@ -12,6 +12,8 @@ class StatsTotalsOut(BaseModel):
     ai_calls: int
     retrieval_calls: int
     no_result_count: int
+    evidence_miss_count: int
+    model_no_result_count: int
     feedback_count: int
     task_page_opens: int
 

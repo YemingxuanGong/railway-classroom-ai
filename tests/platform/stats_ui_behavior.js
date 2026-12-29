@@ -60,7 +60,9 @@ const sampleStats = {
     exhibit_visits: 12,
     ai_calls: 9,
     retrieval_calls: 7,
-    no_result_count: 2,
+    no_result_count: 5,
+    evidence_miss_count: 3,
+    model_no_result_count: 2,
     feedback_count: 3,
     task_page_opens: 4,
   },
@@ -184,7 +186,7 @@ async function verifySafeRendering() {
   assert.ok(elements.every((element) => element.innerHTMLWasWritten === false));
   assert.equal(
     flow.elements.totals.allText(),
-    "12展项访问量9AI 问答次数7原文检索次数2无结果次数3反馈数量4任务页面访问次数",
+    "12展项访问量9AI 问答次数7原文检索次数5无结果次数3资料未覆盖2模型证据不足3反馈数量4任务页面访问次数",
   );
 }
 

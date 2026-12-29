@@ -64,7 +64,7 @@ def add_valid_source(db, organization_id):
 
 def create_draft_with_valid_source(db, fixture, created_by=None):
     body = {
-        mode: {"title": "讲解", "body": f"{mode} 讲解正文", "suggested_questions": ["这是什么？"]}
+        mode: {"title": "讲解", "body": f"{mode} 讲解正文", "suggested_questions": ["讲解正文是什么？"]}
         for mode in ("public", "student", "advanced", "teacher")
     }
     version = ContentVersion(
@@ -98,7 +98,7 @@ def publish_valid_version(db, fixture):
 
 def create_pending_version_with_source(db, fixture, rights_basis):
     body = {
-        mode: {"title": "讲解", "body": f"{mode} 讲解正文", "suggested_questions": ["这是什么？"]}
+        mode: {"title": "讲解", "body": f"{mode} 讲解正文", "suggested_questions": ["讲解正文是什么？"]}
         for mode in ("public", "student", "advanced", "teacher")
     }
     source = SourceRecord(
@@ -130,7 +130,7 @@ def create_pending_version_with_source(db, fixture, rights_basis):
 
 def create_pending_version_with_source_url(db, fixture, url):
     body = {
-        mode: {"title": "讲解", "body": f"{mode} 讲解正文", "suggested_questions": ["这是什么？"]}
+        mode: {"title": "讲解", "body": f"{mode} 讲解正文", "suggested_questions": ["讲解正文是什么？"]}
         for mode in ("public", "student", "advanced", "teacher")
     }
     source = SourceRecord(

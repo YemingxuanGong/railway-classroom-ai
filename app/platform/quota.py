@@ -153,6 +153,8 @@ def increment_usage_counter(
     ai_calls: int = 0,
     retrieval_calls: int = 0,
     no_result_count: int = 0,
+    evidence_miss_count: int = 0,
+    model_no_result_count: int = 0,
     feedback_count: int = 0,
     now: datetime | None = None,
 ) -> None:
@@ -164,6 +166,8 @@ def increment_usage_counter(
         "ai_calls": ai_calls,
         "retrieval_calls": retrieval_calls,
         "no_result_count": no_result_count,
+        "evidence_miss_count": evidence_miss_count,
+        "model_no_result_count": model_no_result_count,
         "feedback_count": feedback_count,
     }
     if not any(amounts.values()):
@@ -176,6 +180,8 @@ def increment_usage_counter(
         "ai_quota_used": 0,
         "retrieval_calls": retrieval_calls,
         "no_result_count": no_result_count,
+        "evidence_miss_count": evidence_miss_count,
+        "model_no_result_count": model_no_result_count,
         "feedback_count": feedback_count,
     }
     dialect = _supported_dialect(db)

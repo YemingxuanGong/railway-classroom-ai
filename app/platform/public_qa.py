@@ -86,8 +86,22 @@ MODE_MAX_CHARS = {
     "teacher": 1200,
 }
 
+DIRECT_MIN_COVERAGE = 0.25
+FALLBACK_MIN_COVERAGE = 0.5
+MODE_FALLBACK_ORDER = {
+    "public": ("student", "advanced", "teacher"),
+    "student": ("public", "advanced", "teacher"),
+    "advanced": ("student", "public", "teacher"),
+    "teacher": ("advanced", "student", "public"),
+}
 
-def _search(evidence: list[SearchResult], question: str) -> tuple[SearchResult, ...]:
+
+def _search(
+    evidence: list[SearchResult],
+    question: str,
+    *,
+    min_coverage: float = FALLBACK_MIN_COVERAGE,
+) -> tuple[SearchResult, ...]:
     """使用统一 RetrievalEngine 检索公开证据。
 
     单个公开展项只有一段正文时 BM25 的小语料 IDF 可能为负；评分下限设为 0，
@@ -97,7 +111,11 @@ def _search(evidence: list[SearchResult], question: str) -> tuple[SearchResult, 
     if not evidence:
         return ()
     passages = tuple(result.passage for result in evidence)
-    engine = RetrievalEngine(passages, min_score=0.0, min_coverage=0.5)
+    engine = RetrievalEngine(
+        passages,
+        min_score=0.0,
+        min_coverage=min_coverage,
+    )
     return engine.search(question, top_k=3).results
 
 
@@ -182,7 +200,11 @@ def plan_evidence(db: Session, question: VisitorQuestion) -> EvidencePlan:
             content_version_id=current.version.id,
         )
 
-    matched = _search(build_reviewed_evidence(current, question.mode), question.question)
+    matched = _search(
+        build_reviewed_evidence(current, question.mode),
+        question.question,
+        min_coverage=DIRECT_MIN_COVERAGE,
+    )
     if matched:
         return EvidencePlan(
             scope="exhibit",
@@ -192,15 +214,73 @@ def plan_evidence(db: Session, question: VisitorQuestion) -> EvidencePlan:
             content_version_id=current.version.id,
         )
 
+    # 同一展项的其他讲解模式仍然属于当前展项上下文。先在这里兜底，
+    # 可以避免当前模式措辞较少时错误跳到其他展项。
+    for fallback_mode in MODE_FALLBACK_ORDER.get(question.mode, ()):
+        matched = _search(
+            build_reviewed_evidence(current, fallback_mode),
+            question.question,
+            min_coverage=DIRECT_MIN_COVERAGE,
+        )
+        if matched:
+            return EvidencePlan(
+                scope="exhibit",
+                evidence=matched,
+                organization_id=current.organization.id,
+                exhibit_id=current.exhibit.id,
+                content_version_id=current.version.id,
+            )
+
+    other_views: list[PublishedExhibitView] = []
     collection_evidence: list[SearchResult] = []
     for slug in _other_published_slugs(db, current.organization.id, current.exhibit.id):
         try:
             view = get_published_exhibit(db, question.org_slug, slug)
         except LookupError:
             continue
+        other_views.append(view)
         collection_evidence.extend(build_reviewed_evidence(view, question.mode))
 
-    matched = _search(collection_evidence, question.question)
+    matched = _search(
+        collection_evidence,
+        question.question,
+        min_coverage=FALLBACK_MIN_COVERAGE,
+    )
+    if matched:
+        has_conflict, group = _conflict_for_evidence(
+            db, current.organization.id, matched
+        )
+        if has_conflict:
+            if group is None:
+                return EvidencePlan(scope="unavailable", evidence=())
+            return EvidencePlan(
+                scope="conflict",
+                evidence=(),
+                conflict_group=group,
+                organization_id=current.organization.id,
+                exhibit_id=current.exhibit.id,
+                content_version_id=current.version.id,
+            )
+        return EvidencePlan(
+            scope="collection",
+            evidence=matched,
+            organization_id=current.organization.id,
+            exhibit_id=current.exhibit.id,
+            content_version_id=current.version.id,
+        )
+
+    broader_collection: list[SearchResult] = []
+    for view in other_views:
+        for fallback_mode in ("public", "student", "advanced", "teacher"):
+            if fallback_mode == question.mode:
+                continue
+            broader_collection.extend(build_reviewed_evidence(view, fallback_mode))
+
+    matched = _search(
+        broader_collection,
+        question.question,
+        min_coverage=FALLBACK_MIN_COVERAGE,
+    )
     if matched:
         has_conflict, group = _conflict_for_evidence(
             db, current.organization.id, matched
@@ -239,6 +319,8 @@ def _increment_counter(
     ai_calls: int = 0,
     retrieval_calls: int = 0,
     no_result_count: int = 0,
+    evidence_miss_count: int = 0,
+    model_no_result_count: int = 0,
 ) -> None:
     increment_usage_counter(
         db,
@@ -246,6 +328,8 @@ def _increment_counter(
         ai_calls=ai_calls,
         retrieval_calls=retrieval_calls,
         no_result_count=no_result_count,
+        evidence_miss_count=evidence_miss_count,
+        model_no_result_count=model_no_result_count,
     )
 
 
@@ -340,6 +424,7 @@ def answer_public_question(
             plan.organization_id,
             retrieval_calls=1,
             no_result_count=int(plan.scope == "unavailable"),
+            evidence_miss_count=int(plan.scope == "unavailable"),
         )
         db.commit()
 
@@ -432,6 +517,7 @@ def answer_public_question(
                 plan.organization_id,
                 ai_calls=1,
                 no_result_count=int(no_result),
+                model_no_result_count=int(no_result),
             )
             db.commit()
     try:

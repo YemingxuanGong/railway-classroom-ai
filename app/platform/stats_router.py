@@ -59,6 +59,8 @@ def organization_stats(
             ai_calls=stats.ai_calls,
             retrieval_calls=stats.retrieval_calls,
             no_result_count=stats.no_result_count,
+            evidence_miss_count=stats.evidence_miss_count,
+            model_no_result_count=stats.model_no_result_count,
             feedback_count=stats.feedback_count,
             task_page_opens=stats.task_page_opens,
         ),

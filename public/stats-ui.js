@@ -37,6 +37,8 @@
         ["AI 问答次数", numberOrZero(totals.ai_calls)],
         ["原文检索次数", numberOrZero(totals.retrieval_calls)],
         ["无结果次数", numberOrZero(totals.no_result_count)],
+        ["资料未覆盖", numberOrZero(totals.evidence_miss_count)],
+        ["模型证据不足", numberOrZero(totals.model_no_result_count)],
         ["反馈数量", numberOrZero(totals.feedback_count)],
         ["任务页面访问次数", numberOrZero(totals.task_page_opens)],
       ],

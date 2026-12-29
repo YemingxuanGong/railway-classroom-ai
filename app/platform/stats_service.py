@@ -72,6 +72,8 @@ class OrganizationStats:
     ai_calls: int
     retrieval_calls: int
     no_result_count: int
+    evidence_miss_count: int
+    model_no_result_count: int
     feedback_count: int
     task_page_opens: int
     mode_usage: ModeUsageSummary
@@ -256,12 +258,14 @@ def _usage_totals(
     organization_id: str,
     start: date,
     end: date,
-) -> tuple[int, int, int, int]:
+) -> tuple[int, int, int, int, int, int]:
     row = (
         db.query(
             func.coalesce(func.sum(UsageCounter.ai_calls), 0),
             func.coalesce(func.sum(UsageCounter.retrieval_calls), 0),
             func.coalesce(func.sum(UsageCounter.no_result_count), 0),
+            func.coalesce(func.sum(UsageCounter.evidence_miss_count), 0),
+            func.coalesce(func.sum(UsageCounter.model_no_result_count), 0),
             func.coalesce(func.sum(UsageCounter.feedback_count), 0),
         )
         .filter(
@@ -383,9 +387,14 @@ def get_organization_stats(
         raise StatsOrganizationNotFound("机构不存在")
     start, end = resolve_date_range(start_date, end_date, now=now)
 
-    ai_calls, retrieval_calls, no_result_count, feedback_count = _usage_totals(
-        db, organization_id, start, end
-    )
+    (
+        ai_calls,
+        retrieval_calls,
+        no_result_count,
+        evidence_miss_count,
+        model_no_result_count,
+        feedback_count,
+    ) = _usage_totals(db, organization_id, start, end)
     task_page_opens = int(
         db.query(
             func.coalesce(func.sum(TaskOpenCounter.open_count), 0)
@@ -424,6 +433,8 @@ def get_organization_stats(
         ai_calls=ai_calls,
         retrieval_calls=retrieval_calls,
         no_result_count=no_result_count,
+        evidence_miss_count=evidence_miss_count,
+        model_no_result_count=model_no_result_count,
         feedback_count=feedback_count,
         task_page_opens=task_page_opens,
         mode_usage=mode_usage,
