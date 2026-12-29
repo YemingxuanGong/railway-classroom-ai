@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="rail_green">#164B49</color>
+    <color name="rail_green_dark">#0E3736</color>
+    <color name="signal_orange">#D66A2C</color>
+    <color name="cream">#F7F2E9</color>
+    <color name="paper_white">#FFFDF8</color>
+    <color name="ink">#173C3E</color>
+    <color name="muted">#64716D</color>
+    <color name="line">#DDD5C7</color>
+    <color name="warm_tint">#F2E3D5</color>
+</resources>
+

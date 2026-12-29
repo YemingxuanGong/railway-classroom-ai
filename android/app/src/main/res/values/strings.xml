@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">铁路小课堂</string>
+    <string name="app_subtitle">湖南铁路装备科普虚拟展</string>
+    <string name="home_intro">铁路装备科普 · 智能问答 · 研学任务</string>
+    <string name="student_entry">学生与访客入口</string>
+    <string name="student_entry_note">浏览展项、提问并查看研学任务</string>
+    <string name="teacher_entry">教师入口</string>
+    <string name="teacher_entry_note">教师登录、注册与内容管理</string>
+    <string name="teacher_invite_note">教师首次注册需要学校邀请码</string>
+    <string name="back">‹ 返回</string>
+    <string name="loading_wakeup">正在连接铁路小课堂</string>
+    <string name="loading_note">首次访问时，Render 服务可能需要几十秒完成唤醒。</string>
+    <string name="loading_waiting">服务仍在启动，请继续等待…</string>
+    <string name="loading_timeout">服务响应时间较长，可以重新加载。</string>
+    <string name="retry">重新加载</string>
+    <string name="offline_title">当前网络不可用</string>
+    <string name="offline_note">请检查网络连接后重试。</string>
+    <string name="load_error_title">暂时无法连接到服务</string>
+    <string name="load_error_note">网络波动或 Render 正在重启。稍等片刻后点击重新加载。</string>
+    <string name="page_student">铁路小课堂</string>
+    <string name="page_teacher">教师工作台</string>
+</resources>
+
