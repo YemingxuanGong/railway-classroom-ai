@@ -296,6 +296,23 @@ def admin_page() -> FileResponse:
     return FileResponse(PUBLIC_DIR / "admin.html")
 
 
+@app.get("/register", include_in_schema=False)
+def teacher_register_page() -> FileResponse:
+    """返回教师自助注册页面。"""
+
+    return FileResponse(PUBLIC_DIR / "register.html")
+
+
+@app.get("/register.css", include_in_schema=False)
+def teacher_register_stylesheet() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "register.css", media_type="text/css")
+
+
+@app.get("/register.js", include_in_schema=False)
+def teacher_register_script() -> FileResponse:
+    return FileResponse(PUBLIC_DIR / "register.js", media_type="text/javascript")
+
+
 @app.get("/admin.css", include_in_schema=False)
 def admin_stylesheet() -> FileResponse:
     """提供展馆工作区样式。"""

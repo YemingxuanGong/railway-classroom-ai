@@ -13,6 +13,7 @@ def test_admin_page_has_login_and_review_regions():
     assert page.status_code == 200
     assert 'id="staff-login-form"' in page.text
     assert 'id="content-versions"' in page.text
+    assert 'href="/register"' in page.text
 
 
 def test_admin_assets_are_served_and_contain_no_secret_names():
@@ -113,6 +114,40 @@ def test_admin_workspace_exposes_published_exhibit_qr_download():
 
     assert "下载二维码 SVG" in script
     assert "qr.svg" in script
+
+
+def test_teacher_registration_page_and_assets_are_public():
+    client = TestClient(app)
+
+    page = client.get("/register")
+    script = client.get("/register.js")
+    stylesheet = client.get("/register.css")
+
+    assert page.status_code == 200
+    assert script.status_code == 200
+    assert stylesheet.status_code == 200
+    assert 'id="teacher-register-form"' in page.text
+    assert 'id="register-email"' in page.text
+    assert 'id="register-password-confirm"' in page.text
+    assert 'minlength="10"' in page.text
+    assert "/api/staff/auth/registration-info" in script.text
+    assert "/api/staff/auth/register" in script.text
+    assert "role" not in script.text.split("body: JSON.stringify", 1)[1].split("}),", 1)[0]
+    assert "LLM_API_KEY" not in script.text
+
+
+def test_admin_workspace_exposes_owner_member_role_controls():
+    client = TestClient(app)
+    page = client.get("/admin").text
+    script = client.get("/admin.js").text
+
+    assert 'id="member-workspace"' in page
+    assert 'id="member-list"' in page
+    assert "成员与分权" in page
+    assert 'currentRole !== "owner"' in script
+    assert "/members" in script
+    assert "ASSIGNABLE_MEMBER_ROLES" in script
+    assert 'PATCH' not in page
 
 
 def test_admin_page_contains_read_only_teacher_task_workspace():

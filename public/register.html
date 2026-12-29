@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>铁路小课堂 · 教师注册</title>
+    <link rel="stylesheet" href="/admin.css" />
+    <link rel="stylesheet" href="/register.css" />
+    <script src="/register.js" defer></script>
+  </head>
+  <body>
+    <main class="shell register-shell">
+      <header class="register-header">
+        <p class="eyebrow">铁路小课堂 · 展馆工作区</p>
+        <h1>教师自助注册</h1>
+        <p id="registration-org" class="register-org">正在读取注册信息…</p>
+      </header>
+
+      <section class="panel register-card">
+        <div class="register-intro">
+          <h2>注册教师账号</h2>
+          <p>注册后初始角色为“任务教师”，可以创建研学任务单并查看匿名统计。</p>
+          <p>如需维护展项内容、推荐问题或审核来源，请注册后由机构负责人在“成员与分权”中调整角色。</p>
+        </div>
+
+        <form id="teacher-register-form">
+          <label>邮箱
+            <input id="register-email" type="email" autocomplete="email" required maxlength="254" />
+          </label>
+          <label>密码（至少 10 个字符）
+            <input id="register-password" type="password" autocomplete="new-password" required minlength="10" maxlength="128" />
+          </label>
+          <label>确认密码
+            <input id="register-password-confirm" type="password" autocomplete="new-password" required minlength="10" maxlength="128" />
+          </label>
+          <div class="register-actions">
+            <button id="register-submit" type="submit">注册教师账号</button>
+            <a href="/admin">已有账号，返回登录</a>
+          </div>
+        </form>
+
+        <p id="register-status" class="register-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <p class="register-footnote">
+        新注册账号不能自行获得内容编辑、内容审核或机构负责人权限。角色调整会记录在机构审计日志中。
+      </p>
+    </main>
+  </body>
+</html>

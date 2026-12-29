@@ -22,6 +22,8 @@ def test_privacy_page_covers_anonymous_data_model_retention_and_model_terms() ->
         "不收集姓名、手机号、学校和班级",
         "不收集学生答案和成绩",
         "聚合统计",
+        "教师自助注册时主动提交邮箱和密码",
+        "不可逆哈希",
         "24 小时",
         "90 天",
         "Cookie",

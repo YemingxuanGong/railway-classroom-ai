@@ -6,11 +6,13 @@ import copy
 import hashlib
 import hmac
 import os
+import re
 from dataclasses import dataclass
 from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.platform.db import get_session
@@ -35,7 +37,12 @@ from app.platform.schemas import (
     StaffAuthResponse,
     StaffLoginRequest,
     StaffLogoutResponse,
+    StaffMemberOut,
+    StaffMemberRoleUpdateRequest,
     StaffMembershipSummary,
+    StaffRegisterRequest,
+    StaffRegisterResponse,
+    TeacherRegistrationInfo,
     SourceCreateRequest,
     SourceOut,
     UpdateVersionRequest,
@@ -66,6 +73,8 @@ SESSION_MAX_AGE_SECONDS = 8 * 60 * 60
 LOGIN_FAILURE_LIMIT = 5
 LOGIN_WINDOW_SECONDS = 15 * 60
 LOGIN_RETRY_AFTER_SECONDS = 15 * 60
+TEACHER_REGISTRATION_ORG_DEFAULT = "hunan-demo"
+_EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _DUMMY_PASSWORD_HASH = hash_password("railway-classroom-invalid-password")
 
 router = APIRouter(prefix="/api/staff", tags=["工作人员认证"])
@@ -185,6 +194,123 @@ def _auth_response(db: Session, user: User, csrf_token: str) -> StaffAuthRespons
     )
 
 
+def _teacher_registration_enabled() -> bool:
+    """教师公开注册默认开启，可用环境变量显式关闭。"""
+
+    raw = os.getenv("TEACHER_REGISTRATION_ENABLED", "true")
+    return raw.strip().lower() not in {"0", "false", "no", "off"}
+
+
+def _teacher_registration_organization(db: Session) -> Organization | None:
+    slug = os.getenv(
+        "TEACHER_REGISTRATION_ORG_SLUG",
+        TEACHER_REGISTRATION_ORG_DEFAULT,
+    ).strip().lower()
+    return db.query(Organization).filter(Organization.slug == slug).one_or_none()
+
+
+@router.get("/auth/registration-info", response_model=TeacherRegistrationInfo)
+def teacher_registration_info(
+    db: Session = Depends(get_session),
+) -> TeacherRegistrationInfo:
+    """返回教师注册页所需的最小公开配置。"""
+
+    if not _teacher_registration_enabled():
+        return TeacherRegistrationInfo(enabled=False)
+    organization = _teacher_registration_organization(db)
+    if organization is None:
+        return TeacherRegistrationInfo(enabled=False)
+    return TeacherRegistrationInfo(
+        enabled=True,
+        org_slug=organization.slug,
+        org_name=organization.name,
+    )
+
+
+@router.post(
+    "/auth/register",
+    response_model=StaffRegisterResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def register_teacher(
+    payload: StaffRegisterRequest,
+    db: Session = Depends(get_session),
+) -> StaffRegisterResponse:
+    """教师自助注册；新账号固定为 teacher，不能通过请求提升权限。"""
+
+    if not _teacher_registration_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="教师自助注册当前未开放",
+        )
+    organization = _teacher_registration_organization(db)
+    if organization is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="教师注册所属机构尚未配置",
+        )
+
+    normalized_email = payload.email.strip().lower()
+    if not _EMAIL_PATTERN.fullmatch(normalized_email):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="请输入有效的邮箱地址",
+        )
+    existing = (
+        db.query(User)
+        .filter(func.lower(User.email) == normalized_email)
+        .first()
+    )
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="该邮箱已注册，请直接登录或联系机构负责人",
+        )
+
+    try:
+        user = User(
+            email=normalized_email,
+            password_hash=hash_password(payload.password),
+            is_platform_admin=False,
+            active=True,
+        )
+        db.add(user)
+        db.flush()
+        membership = Membership(
+            organization_id=organization.id,
+            user_id=user.id,
+            role="teacher",
+        )
+        db.add(membership)
+        db.flush()
+        db.add(
+            AuditLog(
+                organization_id=organization.id,
+                actor_id=user.id,
+                entity_type="membership",
+                entity_id=membership.id,
+                action="self_register",
+                metadata_json={"role": "teacher"},
+            )
+        )
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="该邮箱已注册，请直接登录或联系机构负责人",
+        ) from exc
+
+    return StaffRegisterResponse(
+        status="ok",
+        message="注册成功，初始角色为教师，请返回登录",
+        org_slug=organization.slug,
+        org_name=organization.name,
+        role="teacher",
+        login_url="/admin",
+    )
+
+
 @router.post("/auth/login", response_model=StaffAuthResponse)
 def login(
     payload: StaffLoginRequest,
@@ -261,6 +387,86 @@ def logout(
         samesite="lax",
     )
     return StaffLogoutResponse(status="ok")
+
+
+@router.get("/orgs/{slug}/members", response_model=list[StaffMemberOut])
+def list_organization_members(
+    context=Depends(require_roles("owner")),
+    db: Session = Depends(get_session),
+) -> list[StaffMemberOut]:
+    """机构负责人查看本机构工作人员；不返回密码哈希。"""
+
+    rows = (
+        db.query(Membership, User)
+        .join(User, Membership.user_id == User.id)
+        .filter(Membership.organization_id == context.organization.id)
+        .all()
+    )
+    role_order = {"owner": 0, "editor": 1, "reviewer": 2, "teacher": 3}
+    rows.sort(key=lambda row: (role_order.get(row[0].role, 9), row[1].email))
+    return [
+        StaffMemberOut(
+            id=membership.id,
+            user_id=user.id,
+            email=user.email,
+            role=membership.role,
+            created_at=user.created_at.isoformat(),
+        )
+        for membership, user in rows
+    ]
+
+
+@router.patch("/orgs/{slug}/members/{membership_id}", response_model=StaffMemberOut)
+def update_organization_member_role(
+    membership_id: str,
+    payload: StaffMemberRoleUpdateRequest,
+    context=Depends(require_roles("owner")),
+    db: Session = Depends(get_session),
+) -> StaffMemberOut:
+    """机构负责人仅可调整本机构普通成员为教师、编辑或审核员。"""
+
+    row = (
+        db.query(Membership, User)
+        .join(User, Membership.user_id == User.id)
+        .filter(
+            Membership.id == membership_id,
+            Membership.organization_id == context.organization.id,
+        )
+        .one_or_none()
+    )
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="成员不存在")
+    membership, member_user = row
+    if membership.role == "owner":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="机构负责人角色需要通过平台管理命令调整",
+        )
+
+    previous_role = membership.role
+    membership.role = payload.role
+    db.add(
+        AuditLog(
+            organization_id=context.organization.id,
+            actor_id=context.user.id,
+            entity_type="membership",
+            entity_id=membership.id,
+            action="assign_role",
+            metadata_json={
+                "before": previous_role,
+                "after": payload.role,
+                "member_user_id": member_user.id,
+            },
+        )
+    )
+    db.commit()
+    return StaffMemberOut(
+        id=membership.id,
+        user_id=member_user.id,
+        email=member_user.email,
+        role=membership.role,
+        created_at=member_user.created_at.isoformat(),
+    )
 
 
 def _service_error(exc: Exception) -> HTTPException:

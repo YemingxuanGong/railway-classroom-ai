@@ -68,6 +68,15 @@ python -m app.platform.cli assign-role --email editor@example.invalid --org huna
 python -m app.platform.cli assign-role --email reviewer@example.invalid --org hunan-demo --role reviewer
 ```
 
+## 2.1 教师自助注册与机构内分权
+
+- 公开注册页为 `/register`，登录页和注册页均提供互相跳转入口。教师使用邮箱和至少 10 个字符的密码注册。
+- 新注册账号固定进入 `TEACHER_REGISTRATION_ORG_SLUG` 指定的机构，服务端固定授予 `teacher` 角色；客户端提交 `owner`、`editor` 或 `reviewer` 会被拒绝。
+- `TEACHER_REGISTRATION_ENABLED=true` 时开放注册，设为 `false` 时注册页和注册接口都会停止开放。生产环境可以将该变量设为 `false`，临时关闭公开注册。
+- 机构负责人登录 `/admin` 后，在“成员与分权”中查看本机构成员，并将普通成员调整为 `teacher`、`editor` 或 `reviewer`。负责人角色仍只能通过平台管理命令调整。
+- 角色调整立即生效并写入审计日志。`editor` 提交的内容必须由另一名 `reviewer` 或 `owner` 审核，系统仍禁止提交者批准自己的版本。
+- 当前公开注册没有邮箱验证码或学校邀请码。若面向真实学校长期开放，应在正式运营前接入邮箱验证或机构邀请码，防止批量注册；新账号的初始权限仅限任务单与匿名统计。
+
 ## 3. 打开工作区
 
 启动服务后访问 `http://127.0.0.1:8000/admin`。工作区只调用 `/api/staff/*`，不包含模型密钥。

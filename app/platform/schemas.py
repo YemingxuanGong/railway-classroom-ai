@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 StaffEmail = Annotated[
@@ -15,6 +15,10 @@ StaffPassword = Annotated[
     str,
     StringConstraints(min_length=1, max_length=256),
 ]
+StaffRegistrationPassword = Annotated[
+    str,
+    StringConstraints(min_length=10, max_length=128),
+]
 
 
 class StaffLoginRequest(BaseModel):
@@ -22,6 +26,52 @@ class StaffLoginRequest(BaseModel):
 
     email: StaffEmail
     password: StaffPassword
+
+
+class StaffRegisterRequest(BaseModel):
+    """教师自助注册请求；角色由服务端固定决定，不能由客户端提交。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: StaffEmail
+    password: StaffRegistrationPassword
+
+
+class TeacherRegistrationInfo(BaseModel):
+    """公开注册页可见的机构与开关信息。"""
+
+    enabled: bool
+    org_slug: str | None = None
+    org_name: str | None = None
+
+
+class StaffRegisterResponse(BaseModel):
+    """教师注册结果，不返回密码或会话令牌。"""
+
+    status: str
+    message: str
+    org_slug: str
+    org_name: str
+    role: str
+    login_url: str
+
+
+class StaffMemberOut(BaseModel):
+    """机构负责人可查看的工作人员成员。"""
+
+    id: str
+    user_id: str
+    email: str
+    role: str
+    created_at: str
+
+
+class StaffMemberRoleUpdateRequest(BaseModel):
+    """负责人可分配给普通工作人员的角色。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["teacher", "editor", "reviewer"]
 
 
 class StaffMembershipSummary(BaseModel):

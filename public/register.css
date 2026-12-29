@@ -1,0 +1,103 @@
+.register-shell {
+  width: min(720px, calc(100% - 32px));
+}
+
+.register-header {
+  padding: 20px 4px 8px;
+}
+
+.register-header h1 {
+  margin: 4px 0 8px;
+  font-size: clamp(1.9rem, 5vw, 2.7rem);
+  line-height: 1.2;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--signal);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.register-org {
+  margin: 0;
+  color: var(--muted);
+}
+
+.register-card {
+  padding: clamp(18px, 4vw, 28px);
+}
+
+.register-intro {
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.register-intro h2 {
+  margin: 0 0 8px;
+  color: var(--rail);
+}
+
+.register-intro p {
+  margin: 5px 0;
+  color: var(--muted);
+}
+
+.register-card input {
+  width: 100%;
+  font-size: 1rem;
+}
+
+.register-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.register-actions button {
+  margin-right: 0;
+}
+
+.register-actions a {
+  color: var(--rail);
+  font-weight: 700;
+}
+
+.register-status {
+  min-height: 26px;
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border-radius: 7px;
+  color: var(--rail);
+  background: #edf3ef;
+}
+
+.register-status:empty {
+  display: none;
+}
+
+.register-status[data-tone="error"] {
+  color: #7b2e23;
+  background: #f8e8e3;
+}
+
+.register-status[data-tone="success"] {
+  color: #174d3d;
+  background: #e4f0e8;
+}
+
+.register-footnote {
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+button:disabled,
+input:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}

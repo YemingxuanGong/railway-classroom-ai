@@ -5,6 +5,8 @@ const roleLine = document.querySelector("#current-role-line");
 const statusLine = document.querySelector("#status-line");
 const orgSelect = document.querySelector("#org-select");
 const logoutButton = document.querySelector("#logout-button");
+const memberWorkspace = document.querySelector("#member-workspace");
+const memberList = document.querySelector("#member-list");
 const exhibitionSelect = document.querySelector("#exhibition-select");
 const zoneSelect = document.querySelector("#zone-select");
 const exhibitSelect = document.querySelector("#exhibit-select");
@@ -40,6 +42,13 @@ let selectedExhibitionId = "";
 let selectedZoneId = "";
 let selectedExhibitId = "";
 let selectedVersionId = "";
+const MEMBER_ROLE_LABELS = {
+  owner: "机构负责人",
+  editor: "内容编辑",
+  reviewer: "内容审核",
+  teacher: "任务教师",
+};
+const ASSIGNABLE_MEMBER_ROLES = ["teacher", "editor", "reviewer"];
 
 const statsController = StatsUI.createStatsController({
   api,
@@ -143,6 +152,8 @@ function applyRoleVisibility() {
   });
   const canManageTasks = currentRole === "teacher" || currentRole === "owner";
   taskWorkspace.hidden = !canManageTasks;
+  memberWorkspace.hidden = currentRole !== "owner";
+  if (currentRole !== "owner") memberList.replaceChildren();
   statsController.syncVisibility(currentRole);
   workspace.dataset.role = currentRole || "";
 }
@@ -472,6 +483,71 @@ function renderTaskSheets(sheets) {
   });
 }
 
+function renderMemberRoleControls(member) {
+  const controls = document.createElement("div");
+  controls.className = "member-role-controls";
+  if (member.role === "owner") {
+    const note = document.createElement("span");
+    note.textContent = "机构负责人角色需由平台管理命令调整";
+    controls.append(note);
+    return controls;
+  }
+
+  const select = document.createElement("select");
+  select.setAttribute("aria-label", `${member.email} 的角色`);
+  ASSIGNABLE_MEMBER_ROLES.forEach((role) => {
+    const option = document.createElement("option");
+    option.value = role;
+    option.textContent = MEMBER_ROLE_LABELS[role];
+    option.selected = role === member.role;
+    select.append(option);
+  });
+  const save = document.createElement("button");
+  save.type = "button";
+  save.textContent = "保存角色";
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    try {
+      await api(
+        `/api/staff/orgs/${currentOrg}/members/${member.id}`,
+        "PATCH",
+        { role: select.value },
+      );
+      await refreshMembers();
+      setStatus(`已将 ${member.email} 调整为${MEMBER_ROLE_LABELS[select.value]}`);
+    } catch (error) {
+      setStatus(error.message);
+    } finally {
+      save.disabled = false;
+    }
+  });
+  controls.append(select, save);
+  return controls;
+}
+
+async function refreshMembers() {
+  if (!currentOrg || currentRole !== "owner") {
+    memberList.replaceChildren();
+    return;
+  }
+  try {
+    const members = await api(`/api/staff/orgs/${currentOrg}/members`);
+    memberList.replaceChildren();
+    members.forEach((member) => {
+      const item = addItem(
+        memberList,
+        `${member.email} · ${MEMBER_ROLE_LABELS[member.role] || member.role}`,
+        `账号创建时间：${member.created_at || "未知"}`,
+      );
+      item.classList.add("member-item");
+      item.append(renderMemberRoleControls(member));
+    });
+  } catch (error) {
+    memberList.replaceChildren();
+    setStatus(error.message);
+  }
+}
+
 async function refreshTaskWorkspace() {
   if (!currentOrg || !(currentRole === "teacher" || currentRole === "owner")) {
     taskExhibitOptions.replaceChildren();
@@ -528,7 +604,7 @@ async function refreshWorkspace(preferred = {}) {
     preferred.exhibitId || selectedExhibitId,
     preferred.versionId || selectedVersionId,
   );
-  await Promise.all([refreshTaskWorkspace(), refreshStats()]);
+  await Promise.all([refreshTaskWorkspace(), refreshStats(), refreshMembers()]);
 }
 
 function applyIdentity(identity) {
@@ -577,6 +653,7 @@ logoutButton.addEventListener("click", async () => {
   } finally {
     window.memberships = [];
     csrfToken = "";
+    memberList.replaceChildren();
     loginForm.hidden = false;
     workspace.hidden = true;
     setStatus("已退出");

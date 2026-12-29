@@ -25,6 +25,7 @@
         <label>邮箱 <input id="login-email" type="email" autocomplete="username" required /></label>
         <label>密码 <input id="login-password" type="password" autocomplete="current-password" required /></label>
         <button type="submit">登录</button>
+        <a class="auth-switch" href="/register">教师自助注册</a>
       </form>
 
       <section id="workspace" class="panel" hidden>
@@ -34,6 +35,15 @@
           </label>
           <button id="logout-button" type="button">退出</button>
         </div>
+
+        <section id="member-workspace" class="member-workspace owner-only" hidden>
+          <h2>成员与分权</h2>
+          <p class="hint">
+            新注册教师初始角色为 teacher。机构负责人可按职责调整为内容编辑、内容审核或任务教师；
+            机构负责人角色不由此处修改。
+          </p>
+          <div id="member-list" class="member-list"></div>
+        </section>
 
         <section id="stats-workspace" class="stats-workspace" hidden>
           <h2>匿名使用统计</h2>

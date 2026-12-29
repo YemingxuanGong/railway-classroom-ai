@@ -22,3 +22,7 @@ services:
         value: "1"
       - key: PLATFORM_MONTHLY_BUDGET_CENTS
         value: "250000"
+      - key: TEACHER_REGISTRATION_ENABLED
+        value: "true"
+      - key: TEACHER_REGISTRATION_ORG_SLUG
+        value: hunan-demo
